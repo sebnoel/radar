@@ -36,6 +36,14 @@
   #recenter { position:fixed; left:50%; transform:translateX(-50%); bottom:max(14px, var(--sab)); z-index:5; font:13px system-ui,sans-serif; color:#e8ffe0; background:rgba(10,32,18,.88); border:1px solid rgba(90,255,130,.45); border-radius:999px; padding:7px 16px; cursor:pointer; letter-spacing:.02em; box-shadow:0 2px 10px rgba(0,0,0,.6); }
   #recenter:hover, #recenter:focus-visible { background:rgba(18,56,32,.95); border-color:rgba(90,255,130,.85); }
 
+  #pinBtn { position:fixed; left:max(14px, calc(var(--sal) + 12px)); bottom:max(26px, calc(var(--sab) + 20px)); z-index:5; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#cfd6e6; background:rgba(18,22,32,.78); border:1px solid rgba(255,255,255,.22); cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.6); transition:background .15s, border-color .15s, color .15s, opacity .7s ease; padding:0; }
+  #pinBtn.dim { opacity:.35 !important; box-shadow:none; }
+  @media (hover: hover) { #pinBtn:hover { opacity:1; background:rgba(30,38,54,.95); border-color:rgba(255,255,255,.55); color:#fff; } }
+  #pinBtn:focus-visible { opacity:1; outline:none; }
+  #pinBtn.on { color:#ffdf78; background:rgba(56,42,12,.92); border-color:rgba(255,190,60,.85); }
+  #pinBtn svg { transition:transform .18s ease; }
+  #pinBtn.on svg { transform:rotate(-35deg); }
+
   #orientBtn { position:fixed; right:max(14px, calc(var(--sar) + 12px)); bottom:max(26px, calc(var(--sab) + 20px)); z-index:5; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#cfd6e6; background:rgba(10,32,18,.78); border:1px solid rgba(90,255,130,.32); cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.6); transition:background .15s, border-color .15s, color .15s; padding:0; }
   #orientBtn[hidden] { display:none; }
   #orientBtn:hover, #orientBtn:focus-visible { background:rgba(18,56,32,.95); border-color:rgba(90,255,130,.75); color:#e8ffe0; }
@@ -105,6 +113,7 @@
   <button id="bFollow" type="button"></button>
 </div>
 <button id="recenter" type="button" hidden>Recentrer</button>
+<button id="pinBtn" type="button" aria-label="Figer l'écran actuel" title="Figer l'écran actuel"></button>
 <button id="orientBtn" type="button" hidden aria-label="Activer l'orientation boussole" title="Activer l'orientation boussole"></button>
 <button id="gear" aria-label="Paramètres">⚙</button>
 
@@ -252,6 +261,7 @@
       <label>Satellites (vue radar)
         <select id="satMode">
           <option value="sky">Visible dans le ciel (élév. ≥ 15°)</option>
+          <option value="night">Visible la nuit uniquement (coucher → lever du soleil)</option>
           <option value="ground">Trace au sol (rayon radar)</option>
           <option value="off">Désactivés</option>
         </select>
@@ -315,6 +325,7 @@ const FONT = [0,0,0,0,0,0,0,95,0,0,0,7,0,7,0,20,127,20,127,20,36,42,127,42,18,35
 
 const WHITE=[244,247,255], GREEN=[53,224,107];
 const CYAN=[56,189,248], SKY=[186,230,253], ICE=[125,211,252];
+const AMBER=[251,146,60], SAND=[254,215,170], RUST=[194,65,12];
 const clean = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,'?');
 function put(x,y,c){ if(x<0||y<0||x>=W||y>=H) return; const i=(y*W+x)*3; fb[i]=c[0]; fb[i+1]=c[1]; fb[i+2]=c[2]; }
 function rect(x,y,w,h,c){ for(let j=0;j<h;j++) for(let i=0;i<w;i++) put(x+i,y+j,c); }
@@ -363,6 +374,23 @@ function loadLogo(icao){
 
 const LX=4, LY=3, LS=32;
 function drawLogo(icao){
+  if (icao === '__DEB__'){
+    const bg=[38,16,10], can=[148,163,184], rim=[226,232,240], slot=[51,65,85], scrap=[251,146,60];
+    rect(LX,LY,LS,LS,bg);
+    [[4,5],[27,4],[5,26],[27,27],[28,12]].forEach(([sx,sy]) => put(LX+sx, LY+sy, [180,130,100]));
+    put(LX+6, LY+14, scrap);
+    put(LX+25, LY+19, scrap);
+    rect(LX+13, LY+4, 6, 2, rim);
+    rect(LX+8, LY+6, 16, 2, rim);
+    rect(LX+9, LY+9, 14, 18, can);
+    rect(LX+10, LY+27, 12, 1, slot);
+    rect(LX+12, LY+11, 2, 14, slot);
+    rect(LX+15, LY+11, 2, 14, slot);
+    rect(LX+18, LY+11, 2, 14, slot);
+    rect(LX+11, LY+4, 2, 2, scrap);
+    put(LX+20, LY+5, scrap);
+    return;
+  }
   if (icao === '__SAT__'){
     const bg=[9,30,56], panel=[29,125,184], cell=[56,189,248], body=[224,242,254], wave=[125,211,252];
     rect(LX,LY,LS,LS,bg);
@@ -411,14 +439,22 @@ function drawLogo(icao){
   text(code, LX+Math.round((LS-w)/2), LY+Math.round((LS-h)/2), fg, sc);
 }
 
-const scene = { logo:'', l1:'', l2:'', l3:'', l4:'', l5l:'', l5r:'', l6:'', bar:0, barColor:GREEN, c1:WHITE, c2:WHITE, c3:WHITE, c4:WHITE, c5l:WHITE, c5r:WHITE, c6:WHITE };
+const scene = { logo:'', l1:'', l2:'', l3:'', l4:'', l5l:'', l5r:'', l6:'', bar:0, barFull:false, barColor:GREEN, c1:WHITE, c2:WHITE, c3:WHITE, c4:WHITE, c5l:WHITE, c5r:WHITE, c6:WHITE };
 const TX = 40, TR = 124, XL = 4, XR = 124;
 function compose(){
   fb.fill(0);
   drawLogo(scene.logo);
   text(fit(scene.l1,14), TX, 3, scene.c1);
   text(fit(scene.l2,14), TX, 14, scene.c2);
-  if (scene.bar>0) rect(TX, 24, Math.round((TR-TX)*Math.min(1,scene.bar)), 2, scene.barColor);
+  if (scene.bar>0){
+    const totalW = TR - TX;
+    const fillW = Math.round(totalW * Math.min(1, scene.bar));
+    if (scene.barFull){
+      const dimColor = scene.barColor.map(v => Math.max(12, Math.round(v * 0.24)));
+      rect(TX, 24, totalW, 2, dimColor);
+    }
+    rect(TX, 24, fillW, 2, scene.barColor);
+  }
   text(fit(scene.l3,14), TX, 28, scene.c3);
   text(fit(scene.l4,20), XL, 39, scene.c4);
   const l5Max = scene.l5r ? Math.max(8, 20 - clean(scene.l5r).length) : 20;
@@ -475,7 +511,7 @@ function normalizeCfg(){
   if (!(cfg.scaleDir >= 0 && cfg.scaleDir < 360 && cfg.scaleDir % 45 === 0)) cfg.scaleDir = DEFAULTS.scaleDir;
   if (!cfg.city) cfg.city = (cfg.lat === DEFAULTS.lat && cfg.lon === DEFAULTS.lon) ? 'Paris' : 'Ma position';
   cfg.showMap = cfg.showMap !== false;
-  if (!['sky', 'ground', 'off'].includes(cfg.satMode)) cfg.satMode = 'sky';
+  if (!['sky', 'night', 'ground', 'off'].includes(cfg.satMode)) cfg.satMode = 'sky';
   cfg.notifEnabled = !!cfg.notifEnabled;
   if (!['fixed', 'gps'].includes(cfg.notifLocMode)) cfg.notifLocMode = 'fixed';
   if (!cfg.notifStart) cfg.notifStart = '09:00';
@@ -525,7 +561,7 @@ $('recenter').onclick = e => {
 };
 
 function status(m){ $('status').textContent = m; }
-function show(o){ Object.assign(scene, { logo:'', l1:'', l2:'', l3:'', l4:'', l5l:'', l5r:'', l6:'', bar:0, barColor:GREEN, c1:WHITE, c2:WHITE, c3:WHITE, c4:WHITE, c5l:WHITE, c5r:WHITE, c6:WHITE }, o); paint(); }
+function show(o){ Object.assign(scene, { logo:'', l1:'', l2:'', l3:'', l4:'', l5l:'', l5r:'', l6:'', bar:0, barFull:false, barColor:GREEN, c1:WHITE, c2:WHITE, c3:WHITE, c4:WHITE, c5l:WHITE, c5r:WHITE, c6:WHITE }, o); paint(); }
 
 function km(lat1,lon1,lat2,lon2){
   const R=6371, r=Math.PI/180, dLat=(lat2-lat1)*r, dLon=(lon2-lon1)*r;
@@ -691,7 +727,7 @@ function showPlane(p){
     if (rt.orig){ const tot = km(rt.orig.lat, rt.orig.lon, rt.dest.lat, rt.dest.lon); if (tot > 20) bar = Math.min(1, Math.max(0.03, 1 - rem/tot)); }
   }
   show({ logo:icao, l1:airline, l2:cs, l3:rt?.led || '---', l4:type,
-         l5l:altTxt, l5r:`ETA ${eta}`, l6:toGo, bar });
+         l5l:altTxt, l5r:`ETA ${eta}`, l6:toGo, bar, barFull:true });
 }
 
 function satCategory(name){
@@ -707,13 +743,16 @@ function satCategory(name){
 }
 
 function showSatellite(rec){
+  const cat = satCategory(rec.name);
+  const isDebris = cat === 'Space Debris';
+  const satLogo = isDebris ? '__DEB__' : '__SAT__';
   const d = getSatelliteDetails(rec, new Date());
   if (!d){
     show({
-      logo:'__SAT__', l1:satCategory(rec.name), l2:rec.name,
-      l3:`NORAD ${d?.norad || String(rec.satrec?.satnum || '').trim()}`,
+      logo:satLogo, l1:cat, l2:rec.name,
+      l3:`NORAD ${String(rec.satrec?.satnum || '').trim()}`,
       l4:'Below horizon', l5l:'Pass completed',
-      c1:CYAN, c2:SKY, c3:ICE, c4:WHITE, c5l:ICE
+      c1:isDebris?AMBER:CYAN, c2:isDebris?SAND:SKY, c3:isDebris?RUST:ICE, c4:WHITE, c5l:isDebris?SAND:ICE
     });
     return;
   }
@@ -727,18 +766,18 @@ function showSatellite(rec){
   const bar = d.remSec != null ? Math.max(0.05, Math.min(1, d.remSec / 600)) : Math.max(0.05, d.elevDeg / 90);
 
   show({
-    logo: '__SAT__',
-    l1: satCategory(rec.name),
+    logo: satLogo,
+    l1: cat,
     l2: rec.name,
     l3: `NORAD ${d.norad} ${d.inclDeg.toFixed(0)}d`,
     l4: `Alt ${Math.round(d.altKm)}km Per ${Math.round(d.periodMin)}m`,
     l5l: `El ${elTxt} ${card} ${azTxt}`,
-    l5r: `${Math.round(d.speedKmh)}km/h`,
+    l5r: ` ${Math.round(d.speedKmh)}km/h`,
     l6: `Dist ${Math.round(d.rangeKm)}km ${losTxt}`,
     bar,
-    barColor: CYAN,
-    c1: CYAN,
-    c2: SKY,
+    barColor: isDebris ? AMBER : CYAN,
+    c1: isDebris ? AMBER : CYAN,
+    c2: isDebris ? SAND : SKY,
     c3: ICE,
     c4: WHITE,
     c5l: SKY,
@@ -876,8 +915,35 @@ function getSatelliteDetails(rec, nowDate = new Date()){
   };
 }
 
+function getSunAltitudeDeg(date, lat, lon){
+  const rad = Math.PI / 180;
+  const jd = date.getTime() / 86400000 + 2440587.5;
+  const d = jd - 2451545.0;
+  const g = (357.529 + 0.98560028 * d) * rad;
+  const q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad;
+  const e = (23.439 - 0.00000036 * d) * rad;
+  const sinDec = Math.sin(e) * Math.sin(L);
+  const cosDec = Math.cos(Math.asin(sinDec));
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) / rad;
+  const gmst = (18.697374558 + 24.06570982441908 * d) * 15;
+  const ha = ((gmst + lon - ra) % 360) * rad;
+  const sinAlt = Math.sin(lat * rad) * sinDec + Math.cos(lat * rad) * cosDec * Math.cos(ha);
+  return Math.asin(Math.max(-1, Math.min(1, sinAlt))) / rad;
+}
+
+function isNightAtObserver(nowDate = new Date()){
+  return getSunAltitudeDeg(nowDate, cfg.lat, cfg.lon) < -0.833;
+}
+
+function isSatDisplayAllowed(nowDate = new Date()){
+  if (cfg.satMode === 'off') return false;
+  if (cfg.satMode === 'night' && !isNightAtObserver(nowDate)) return false;
+  return true;
+}
+
 function getVisibleSatellites(nowDate, cx, cy, R, cLat, cLon){
-  if (cfg.satMode === 'off' || !window.satellite || !satRecords.length) return [];
+  if (!isSatDisplayAllowed(nowDate) || !window.satellite || !satRecords.length) return [];
   const satLib = window.satellite;
   const observerGd = {
     longitude: satLib.degreesToRadians(cLon),
@@ -902,7 +968,7 @@ function getVisibleSatellites(nowDate, cx, cy, R, cLat, cLon){
       const sLon = satLib.radiansToDegrees(geo.longitude);
       const altKm = geo.height;
 
-      if (cfg.satMode === 'sky'){
+      if (cfg.satMode === 'sky' || cfg.satMode === 'night'){
         if (elevDeg < 15) return null;
         const frac = (90 - elevDeg) / 75;
         return {
@@ -931,7 +997,7 @@ function getVisibleSatellites(nowDate, cx, cy, R, cLat, cLon){
   const projNow = projectAt(nowDate);
   const projNext = projectAt(new Date(nowDate.getTime() + 3000));
 
-  const stepSec = cfg.satMode === 'sky' ? 15 : 3;
+  const stepSec = (cfg.satMode === 'sky' || cfg.satMode === 'night') ? 15 : 3;
   const spanSteps = 4;
   const pastProjs = [];
   const futProjs = [];
@@ -1272,6 +1338,50 @@ const rcv = $('radar'), rctx = rcv.getContext('2d');
 let view = 'led', radarHits = [], satHits = [], pickedHex = '', pickedSat = '', pickedUntil = 0;
 const alertSeenUntil = new Map();
 let autoLcdTimer = null;
+let screenPinned = false;
+let radarHoldUntil = 0;
+let autoSwitchLockUntil = 0;
+const MIN_AUTO_STATE_MS = 5000;
+let pinDimTimer = null;
+
+const SVG_PIN = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 17v5"/>
+  <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+</svg>`;
+
+function schedulePinDim(){
+  const btn = $('pinBtn');
+  if (!btn) return;
+  clearTimeout(pinDimTimer);
+  btn.classList.remove('dim');
+  if (view === 'led'){
+    pinDimTimer = setTimeout(() => {
+      if (view === 'led'){ btn.blur(); btn.classList.add('dim'); }
+    }, 5000);
+  }
+}
+
+function updatePinUI(){
+  const btn = $('pinBtn');
+  if (!btn) return;
+  btn.classList.toggle('on', screenPinned);
+  btn.innerHTML = SVG_PIN;
+  const label = screenPinned
+    ? `Écran ${view === 'radar' ? 'radar' : 'LCD'} figé (cliquer pour déverrouiller)`
+    : `Figer l'affichage sur l'écran ${view === 'radar' ? 'radar' : 'LCD'}`;
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+  schedulePinDim();
+}
+updatePinUI();
+
+$('pinBtn').onclick = e => {
+  e.stopPropagation();
+  $('pinBtn').blur();
+  screenPinned = !screenPinned;
+  if (screenPinned) clearTimeout(autoLcdTimer);
+  updatePinUI();
+};
 
 /* ---- Orientation du radar (Nord en haut vs Boussole téléphone) ---- */
 let compassMode = false;
@@ -1377,23 +1487,29 @@ function sizeRadar(){
     rcv.height = h;
   }
 }
-function showRadar(){
+function showRadar(holdMs = 10000, isAuto = false){
   clearTimeout(autoLcdTimer);
+  const now = Date.now();
+  const lockMs = isAuto ? Math.max(holdMs, MIN_AUTO_STATE_MS) : holdMs;
+  if (lockMs > 0) radarHoldUntil = Math.max(radarHoldUntil, now + lockMs);
   view = 'radar';
   rcv.style.display = 'block';
   updateButtons();
   updateRecenterBtn();
+  updatePinUI();
   updateOrientUI();
   sizeRadar();
   ensureSatellites();
   requestAnimationFrame(radarLoop);
 }
-function hideRadar(){
+function hideRadar(isAuto = false){
+  autoSwitchLockUntil = isAuto ? (Date.now() + MIN_AUTO_STATE_MS) : 0;
   const wasPanned = Math.abs(panLat) > 1e-4 || Math.abs(panLon) > 1e-4;
   view = 'led';
   rcv.style.display = 'none';
   resetPan();
   updateButtons();
+  updatePinUI();
   updateOrientUI();
   if (wasPanned) tick();
 }
@@ -1677,7 +1793,7 @@ function drawRadar(t){
       const lw = c.measureText(sat.name).width;
       c.font = mono(fs * 0.72);
       c.fillStyle = '#38bdf8';
-      const subTxt = cfg.satMode === 'sky'
+      const subTxt = (cfg.satMode === 'sky' || cfg.satMode === 'night')
         ? `${Math.round(sat.altKm)} km · Élév. ${Math.round(sat.elevDeg)}°`
         : `${Math.round(sat.altKm)} km · ${sat.distKm.toFixed(1)} km`;
       c.fillText(subTxt, lx, ly + fs * 0.9);
@@ -1745,9 +1861,11 @@ function drawRadar(t){
 
   if (cfg.satMode !== 'off'){
     c.fillStyle = visibleSats.length ? 'rgba(56, 189, 248, 0.9)' : 'rgba(56, 189, 248, 0.45)';
-    const satHud = cfg.satMode === 'sky'
-      ? `Satellites : ${visibleSats.length} visible(s) (élév. ≥ 15°)`
-      : `Satellites : ${visibleSats.length} (trace au sol ≤ ${cfg.radius} km)`;
+    const satHud = cfg.satMode === 'night'
+      ? (isNightAtObserver(new Date(now)) ? `Satellites : ${visibleSats.length} visible(s) (nuit · élév. ≥ 15°)` : 'Satellites : masqués (jour)')
+      : cfg.satMode === 'sky'
+        ? `Satellites : ${visibleSats.length} visible(s) (élév. ≥ 15°)`
+        : `Satellites : ${visibleSats.length} (trace au sol ≤ ${cfg.radius} km)`;
     c.fillText(satHud, hudX, hudY + hudFont * 1.35);
   }
 
@@ -1940,7 +2058,7 @@ rcv.addEventListener('click', e => {
 rcv.addEventListener('dblclick', () => { clearTimeout(radarClickT); toggleFS(); });
 
 let idleT;
-function wake(){ document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (!$('settings').classList.contains('open')) document.body.classList.add('idle'); }, 3000); }
+function wake(){ document.body.classList.remove('idle'); if (view === 'led') schedulePinDim(); clearTimeout(idleT); idleT = setTimeout(() => { if (!$('settings').classList.contains('open')) document.body.classList.add('idle'); }, 3000); }
 ['mousemove','mousedown','touchstart','keydown'].forEach(ev => addEventListener(ev, wake, { passive:true }));
 wake();
 
@@ -1948,6 +2066,7 @@ async function keepAwake(){ try { await navigator.wakeLock?.request('screen'); }
 
 /* ============ Bascule auto LCD (10s) lors d'une entrée en zone d'alerte ============ */
 function triggerAutoLcd(type, id){
+  if (screenPinned || Date.now() < radarHoldUntil || Date.now() < autoSwitchLockUntil) return;
   if ($('settings').classList.contains('open')) return;
   const now = Date.now();
   const key = type + ':' + id;
@@ -1966,21 +2085,27 @@ function triggerAutoLcd(type, id){
   pickedUntil = now + 10000;
   if (pinned()) followMode = 'normal';
 
-  if (view === 'radar') hideRadar();
+  if (view === 'radar') hideRadar(true);
   else render();
 
   clearTimeout(autoLcdTimer);
-  autoLcdTimer = setTimeout(() => {
-    pickedHex = '';
-    pickedSat = '';
-    pickedUntil = 0;
-    if (view === 'led' && !$('settings').classList.contains('open')) showRadar();
-  }, 10000);
+  const scheduleReturn = () => {
+    const wait = Math.max(10000 - (Date.now() - now), autoSwitchLockUntil - Date.now(), 0);
+    autoLcdTimer = setTimeout(() => {
+      if (Date.now() < autoSwitchLockUntil) return scheduleReturn();
+      pickedHex = '';
+      pickedSat = '';
+      pickedUntil = 0;
+      if (!screenPinned && view === 'led' && !$('settings').classList.contains('open')) showRadar(0, true);
+    }, wait);
+  };
+  scheduleReturn();
 }
 
 function checkAlertEntries(){
   const now = Date.now();
   for (const [k, exp] of alertSeenUntil){ if (exp <= now) alertSeenUntil.delete(k); }
+  if (screenPinned || now < radarHoldUntil || now < autoSwitchLockUntil) return;
   if (view !== 'radar' || $('settings').classList.contains('open')) return;
 
   // 1. Vérification des avions dans le disque d'alerte zénithal
@@ -2004,7 +2129,7 @@ function checkAlertEntries(){
   }
 
   // 2. Vérification des satellites visibles dans le cercle radar
-  if (cfg.satMode !== 'off' && window.satellite && satRecords.length){
+  if (isSatDisplayAllowed(new Date(now)) && window.satellite && satRecords.length){
     const satLib = window.satellite;
     const nowDate = new Date(now);
     const g = satLib.gstime(nowDate);
@@ -2103,7 +2228,7 @@ if (qp.get('hex')) {
   pickedUntil = Date.now() + 120000;
 }
 if (qp.get('view') !== 'led' && !qp.get('hex')) {
-  showRadar();
+  showRadar(10000);
   addEventListener('pageshow', sizeRadar, { once: true });
 }
 
