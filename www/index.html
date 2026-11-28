@@ -153,6 +153,13 @@
       </label>
 
       <div id="notifDetails" hidden>
+        <label>Zone des alertes
+          <select id="notifLocMode">
+            <option value="fixed">Notifications des vols à l'endroit sélectionné</option>
+            <option value="gps">Notifications des vols autour de ma position à tout moment</option>
+          </select>
+        </label>
+
         <label>Angle zénithal maximum (°)
           <input id="notifAngle" type="number" min="1" max="85" step="1" value="15">
         </label>
@@ -453,7 +460,7 @@ const DEFAULTS = {
   radius:30, refresh:10, lat:48.8566, lon:2.3522,
   follow:'', radarInfo1:'route', radarInfo2:'vrate', scaleDir:45, city:'Paris', showMap:true,
   satMode:'sky',
-  notifEnabled:false, notifStart:'09:00', notifEnd:'00:00', notifAngle:15, ntfyTopic:'', updatedAt:0
+  notifEnabled:false, notifLocMode:'fixed', notifStart:'09:00', notifEnd:'00:00', notifAngle:15, ntfyTopic:'', updatedAt:0
 };
 let cfg = Object.assign({}, DEFAULTS);
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('fd-cfg') || '{}')); } catch(e){}
@@ -470,6 +477,7 @@ function normalizeCfg(){
   cfg.showMap = cfg.showMap !== false;
   if (!['sky', 'ground', 'off'].includes(cfg.satMode)) cfg.satMode = 'sky';
   cfg.notifEnabled = !!cfg.notifEnabled;
+  if (!['fixed', 'gps'].includes(cfg.notifLocMode)) cfg.notifLocMode = 'fixed';
   if (!cfg.notifStart) cfg.notifStart = '09:00';
   if (!cfg.notifEnd) cfg.notifEnd = '00:00';
   cfg.notifAngle = Math.min(85, Math.max(1, +cfg.notifAngle || 15));
@@ -1066,6 +1074,7 @@ function fillSettingsForm(){
   $('satMode').value = cfg.satMode || 'sky';
 
   $('notifEnabled').checked = !!cfg.notifEnabled;
+  $('notifLocMode').value = cfg.notifLocMode || 'fixed';
   $('notifStart').value = cfg.notifStart || '09:00';
   $('notifEnd').value = cfg.notifEnd || '00:00';
   $('notifAngle').value = cfg.notifAngle || 15;
@@ -1155,6 +1164,7 @@ $('save').onclick = async () => {
     scaleDir: +$('scaleDir').value,
     satMode: $('satMode').value,
     notifEnabled: $('notifEnabled').checked,
+    notifLocMode: $('notifLocMode').value,
     notifStart: $('notifStart').value || '09:00',
     notifEnd: $('notifEnd').value || '00:00',
     notifAngle: Math.min(85, Math.max(1, +$('notifAngle').value || 15)),
@@ -1171,6 +1181,7 @@ $('save').onclick = async () => {
       pushFullConfig(),
       syncNotif(buildSubPayload(pos))
     ]);
+    await syncBgNotifTracking();
   } catch(e) {
     status('Réglages sauvés en local, mais synchro cloud impossible : ' + e.message);
     idx=0; start();
@@ -1931,6 +1942,76 @@ wake();
 
 async function keepAwake(){ try { await navigator.wakeLock?.request('screen'); } catch(e){} }
 
+/* ============ Suivi GPS en arrière-plan pour les alertes zénith ============ */
+let bgWatcherId = null;
+let lastBgLat = 0, lastBgLon = 0, lastBgSyncAt = 0;
+
+async function pushBgNotifLocation(lat, lon){
+  const movedKm = km(lastBgLat, lastBgLon, lat, lon);
+  // Met à jour le serveur tous les 1.5 km (et max 1 fois toutes les 45 s)
+  if (movedKm < 1.5 && Date.now() - lastBgSyncAt < 300000) return;
+  if (Date.now() - lastBgSyncAt < 45000) return;
+
+  lastBgLat = lat;
+  lastBgLon = lon;
+  lastBgSyncAt = Date.now();
+
+  try {
+    await syncNotif({
+      topic: cfg.ntfyTopic,
+      enabled: true,
+      lat: +lat.toFixed(5),
+      lon: +lon.toFixed(5),
+      city: 'Position GPS',
+      angle: cfg.notifAngle || 15,
+      start: cfg.notifStart || '09:00',
+      end: cfg.notifEnd || '00:00',
+      apnsToken: IS_NATIVE_IOS ? nativeApnsToken : '',
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris',
+      appUrl: location.href.split('?')[0]
+    });
+  } catch(e){}
+}
+
+async function syncBgNotifTracking(){
+  const BgGeo = window.Capacitor?.Plugins?.BackgroundGeolocation;
+  const shouldTrack = cfg.notifEnabled && cfg.notifLocMode === 'gps';
+
+  // Arrêt si désactivé ou repassé en mode "endroit sélectionné"
+  if (!shouldTrack){
+    if (bgWatcherId && BgGeo){
+      await BgGeo.removeWatcher({ id: bgWatcherId }).catch(()=>{});
+      bgWatcherId = null;
+    }
+    return;
+  }
+
+  if (!IS_NATIVE_IOS || !BgGeo || bgWatcherId) return;
+
+  try {
+    bgWatcherId = await BgGeo.addWatcher(
+      {
+        backgroundMessage: 'Suivi GPS actif pour les alertes d’avions au zénith.',
+        backgroundTitle: 'Flight Display',
+        requestPermissions: true,
+        stale: false,
+        distanceFilter: 1000 // Réveille l'app tous les 1000 mètres parcourus
+      },
+      (location, error) => {
+        if (error){
+          if (error.code === 'NOT_AUTHORIZED'){
+            status('Autorisez la position "Toujours" dans Réglages > Flight Display');
+          }
+          return;
+        }
+        if (location){
+          pushBgNotifLocation(location.latitude, location.longitude);
+        }
+      }
+    );
+  } catch(e){}
+}
+
 /* ============ Démarrage & Synchronisation automatique ============ */
 const qp = new URLSearchParams(location.search);
 if (qp.get('hex')) {
@@ -1989,9 +2070,11 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     keepAwake();
     syncNow(false);
+    syncBgNotifTracking();
   }
 });
 keepAwake();
+syncBgNotifTracking();
 </script>
 </body>
 </html>

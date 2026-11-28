@@ -19,6 +19,7 @@
   },
   "homepage": "https://github.com/sebnoel/radar#readme",
   "dependencies": {
+    "@capacitor-community/background-geolocation": "^1.3.2",
     "@capacitor/cli": "^8.6.2",
     "@capacitor/core": "^8.6.2",
     "@capacitor/geolocation": "^8.2.5",
