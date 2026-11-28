@@ -1270,6 +1270,8 @@ addEventListener('keydown', e => { if ((e.key==='f' || e.key==='F') && !/INPUT/.
 /* ============ Vue radar ============ */
 const rcv = $('radar'), rctx = rcv.getContext('2d');
 let view = 'led', radarHits = [], satHits = [], pickedHex = '', pickedSat = '', pickedUntil = 0;
+const alertSeenUntil = new Map();
+let autoLcdTimer = null;
 
 /* ---- Orientation du radar (Nord en haut vs Boussole téléphone) ---- */
 let compassMode = false;
@@ -1376,6 +1378,7 @@ function sizeRadar(){
   }
 }
 function showRadar(){
+  clearTimeout(autoLcdTimer);
   view = 'radar';
   rcv.style.display = 'block';
   updateButtons();
@@ -1508,7 +1511,7 @@ function drawRadar(t){
   c.shadowBlur = 0;
   c.fillStyle = '#010805'; c.fillRect(0,0,W,H);
   const cx = W/2;
-  const cy = topPad + (H - topPad - botPad)/2;
+  const cy = H/2;
   const R = Math.max(40*d, Math.min((W - 2*sidePad)/2, (H - topPad - botPad)/2));
   const mono = px => `600 ${px}px ui-monospace, Menlo, Consolas, monospace`;
 
@@ -1736,7 +1739,8 @@ function drawRadar(t){
   const hudY = (isLandscape ? Math.max(10, safe.top + 8) : Math.max(16, safe.top + topInsetExtra)) * d;
   const hudFont = Math.max(11*d, R*0.028);
   c.font = mono(hudFont); c.fillStyle = `rgba(${GL},.85)`; c.textAlign = 'left'; c.textBaseline = 'top';
-  const hud = cfg.notifEnabled ? `${planes.length} aircraft · ${cfg.radius} km · zénith ≤ ${cfg.notifAngle}°` : `${planes.length} aircraft · ${cfg.radius} km`;
+  const acWord = planes.length > 1 ? 'aircrafts' : 'aircraft';
+  const hud = cfg.notifEnabled ? `${planes.length} ${acWord} · ${cfg.radius} km · zénith ≤ ${cfg.notifAngle}°` : `${planes.length} ${acWord} · ${cfg.radius} km`;
   c.fillText(hud, hudX, hudY);
 
   if (cfg.satMode !== 'off'){
@@ -1942,6 +1946,86 @@ wake();
 
 async function keepAwake(){ try { await navigator.wakeLock?.request('screen'); } catch(e){} }
 
+/* ============ Bascule auto LCD (10s) lors d'une entrée en zone d'alerte ============ */
+function triggerAutoLcd(type, id){
+  if ($('settings').classList.contains('open')) return;
+  const now = Date.now();
+  const key = type + ':' + id;
+  if ((alertSeenUntil.get(key) || 0) > now) return;
+  alertSeenUntil.set(key, now + 120000); // Évite de redéclencher pendant 2 min pour le même appareil
+
+  if (type === 'plane'){
+    pickedHex = id;
+    pickedSat = '';
+    const q = planes.find(a => a.hex === id);
+    if (q) fetchRoute(q);
+  } else {
+    pickedSat = id;
+    pickedHex = '';
+  }
+  pickedUntil = now + 10000;
+  if (pinned()) followMode = 'normal';
+
+  if (view === 'radar') hideRadar();
+  else render();
+
+  clearTimeout(autoLcdTimer);
+  autoLcdTimer = setTimeout(() => {
+    pickedHex = '';
+    pickedSat = '';
+    pickedUntil = 0;
+    if (view === 'led' && !$('settings').classList.contains('open')) showRadar();
+  }, 10000);
+}
+
+function checkAlertEntries(){
+  const now = Date.now();
+  for (const [k, exp] of alertSeenUntil){ if (exp <= now) alertSeenUntil.delete(k); }
+  if (view !== 'radar' || $('settings').classList.contains('open')) return;
+
+  // 1. Vérification des avions dans le disque d'alerte zénithal
+  if (cfg.notifEnabled){
+    const homeKmx = 111.32 * Math.cos(cfg.lat * Math.PI / 180);
+    const kmy = 110.57;
+    for (const p of planes){
+      if (!p.hex || typeof p.alt_baro !== 'number' || p.alt_baro <= 300) continue;
+      const tr = (p.track || 0) * Math.PI / 180;
+      const v = (p.gs || 0) * 1.852 / 3600 * Math.min(30, (now - (p._t || now)) / 1000);
+      const hx = (p.lon - cfg.lon) * homeKmx + Math.sin(tr) * v;
+      const hy = (p.lat - cfg.lat) * kmy + Math.cos(tr) * v;
+      const dkHome = Math.hypot(hx, hy);
+      const altKm = p.alt_baro * 0.0003048;
+      const zAngle = Math.atan2(dkHome, altKm) * 180 / Math.PI;
+      if (zAngle <= cfg.notifAngle){
+        triggerAutoLcd('plane', p.hex);
+        return;
+      }
+    }
+  }
+
+  // 2. Vérification des satellites visibles dans le cercle radar
+  if (cfg.satMode !== 'off' && window.satellite && satRecords.length){
+    const satLib = window.satellite;
+    const nowDate = new Date(now);
+    const g = satLib.gstime(nowDate);
+    const obsGd = { longitude: satLib.degreesToRadians(cfg.lon), latitude: satLib.degreesToRadians(cfg.lat), height: 0.05 };
+    for (const s of satRecords){
+      const pv = satLib.propagate(s.satrec, nowDate);
+      if (!pv || !pv.position) continue;
+      const look = satLib.ecfToLookAngles(obsGd, satLib.eciToEcf(pv.position, g));
+      const elevDeg = satLib.radiansToDegrees(look.elevation);
+      if (elevDeg < 15) continue;
+      if (cfg.satMode === 'ground'){
+        const geo = satLib.eciToGeodetic(pv.position, g);
+        if (km(cfg.lat, cfg.lon, satLib.radiansToDegrees(geo.latitude), satLib.radiansToDegrees(geo.longitude)) > cfg.radius) continue;
+      }
+      triggerAutoLcd('sat', s.id);
+      return;
+    }
+  }
+}
+setInterval(checkAlertEntries, 1500);
+
 /* ============ Suivi GPS en arrière-plan pour les alertes zénith ============ */
 let bgWatcherId = null;
 let lastBgLat = 0, lastBgLon = 0, lastBgSyncAt = 0;
@@ -2018,7 +2102,7 @@ if (qp.get('hex')) {
   pickedHex = qp.get('hex');
   pickedUntil = Date.now() + 120000;
 }
-if (qp.get('view') === 'radar') {
+if (qp.get('view') !== 'led' && !qp.get('hex')) {
   showRadar();
   addEventListener('pageshow', sizeRadar, { once: true });
 }
