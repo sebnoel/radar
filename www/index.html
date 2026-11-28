@@ -1206,16 +1206,42 @@ $('city').addEventListener('input', () => {
     catch(e){ if (my === citySeq) status('Recherche de ville impossible : ' + e.message); }
   }, 350);
 });
-$('geo').onclick = () => {
-  if (!navigator.geolocation) return status('Géolocalisation non disponible sur cet appareil');
+$('geo').onclick = async () => {
   status('Recherche de la position…');
-  navigator.geolocation.getCurrentPosition(
-    pos => { selPos = { label:'Ma position', lat:+pos.coords.latitude.toFixed(4), lon:+pos.coords.longitude.toFixed(4) }; $('city').value = 'Ma position'; $('cityResults').hidden = true; status('Position trouvée : pensez à Enregistrer'); },
-    err => status(err.code === 1 ? 'Position refusée : autorisez-la pour ce site dans les réglages de l’appareil'
-                : err.code === 2 ? 'Position indisponible (service de localisation désactivé ?)'
-                : 'Délai dépassé, réessayez'),
-    { enableHighAccuracy:false, timeout:15000, maximumAge:600000 }
-  );
+  try {
+    const Geo = window.Capacitor?.Plugins?.Geolocation;
+    if (IS_NATIVE_IOS && Geo) {
+      let perm = await Geo.checkPermissions();
+      if (perm.location === 'prompt' || perm.location === 'prompt-with-rationale') {
+        perm = await Geo.requestPermissions();
+      }
+      if (perm.location !== 'granted') {
+        return status('Position refusée : autorisez-la dans Réglages > Confidentialité');
+      }
+      const pos = await Geo.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 });
+      selPos = { label: 'Ma position', lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) };
+      $('city').value = 'Ma position';
+      $('cityResults').hidden = true;
+      status('Position trouvée : pensez à Enregistrer');
+      return;
+    }
+
+    if (!navigator.geolocation) return status('Géolocalisation non disponible sur cet appareil');
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        selPos = { label: 'Ma position', lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) };
+        $('city').value = 'Ma position';
+        $('cityResults').hidden = true;
+        status('Position trouvée : pensez à Enregistrer');
+      },
+      err => status(err.code === 1 ? 'Position refusée : autorisez-la pour ce site dans les réglages de l’appareil'
+                  : err.code === 2 ? 'Position indisponible (service de localisation désactivé ?)'
+                  : 'Délai dépassé, réessayez'),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+    );
+  } catch (e) {
+    status('Erreur GPS : ' + (e.message || 'indisponible'));
+  }
 };
 
 /* Plein écran : double-clic / double-toucher sur l'écran, ou touche F */
