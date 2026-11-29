@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Politique de confidentialité — Flight Display</title>
+  <style>
+    :root {
+      --bg: #0b0e11;
+      --card: #14191f;
+      --border: #232b35;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2ea043;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.6rem;
+      color: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    h2 {
+      margin-top: 24px;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+    p, li {
+      color: var(--text);
+      font-size: 0.96rem;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 20px;
+    }
+    a {
+      color: #58a6ff;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 36px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Politique de confidentialité — Flight Display</h1>
+    <p class="meta">Dernière mise à jour : Novembre 2026</p>
+
+    <p>L'application mobile <strong>Flight Display</strong> respecte votre vie privée. Cette politique explique quelles données sont traitées lors de l'utilisation de l'application iOS et comment elles sont protégées.</p>
+
+    <h2>1. Données collectées et utilisation</h2>
+    <ul>
+      <li><strong>Données de localisation :</strong> Votre position géographique (latitude et longitude) est utilisée uniquement lorsque vous utilisez l'application (ou en arrière-plan si vous activez les alertes de survol) afin d'afficher les aéronefs à proximité et de calculer leur distance par rapport à votre position.</li>
+      <li><strong>Identifiant de notification push (Jeton APNs) :</strong> Si vous activez les alertes de survol, un identifiant technique anonyme généré par Apple (APNs Device Token) ainsi que vos préférences d'alerte (rayon de détection, altitude maximale, coordonnées de veille) sont transmis à notre serveur relais sécurisé (Cloudflare Workers) dans le seul but de vous envoyer les notifications demandées.</li>
+      <li><strong>Achats intégrés et abonnements :</strong> Les transactions liées aux fonctionnalités Pro sont traitées exclusivement par Apple (App Store) et gérées via RevenueCat à l'aide d'un identifiant utilisateur anonyme. Aucune donnée bancaire n'est accessible par Flight Display.</li>
+    </ul>
+
+    <h2>2. Partage et revente des données</h2>
+    <p><strong>Aucune donnée personnelle n'est vendue, louée ou partagée à des fins publicitaires ou de suivi (tracking).</strong> Les données de trafic aérien proviennent de sources publiques ADS-B / OpenSky sans transmission de votre identité personnelle.</p>
+
+    <h2>3. Conservation et suppression</h2>
+    <p>Vous pouvez à tout moment révoquer l'accès à votre position ou désactiver les notifications dans les réglages de votre iPhone (<em>Réglages &gt; Flight Display</em>). La désactivation des alertes dans l'application ou la suppression de l'application met immédiatement fin à l'envoi de notifications.</p>
+
+    <h2>4. Contact</h2>
+    <p>Pour toute question relative à la confidentialité ou à vos données, vous pouvez ouvrir une demande sur le dépôt officiel du projet : <a href="https://github.com/sebnoel/radar/issues" target="_blank" rel="noopener">github.com/sebnoel/radar</a>.</p>
+
+    <hr>
+
+    <h1>Privacy Policy — Flight Display</h1>
+    <p class="meta">Last updated: November 2026</p>
+
+    <p><strong>Flight Display</strong> respects your privacy. This policy describes what data is processed when using the iOS application and how it is handled.</p>
+
+    <h2>1. Data We Process</h2>
+    <ul>
+      <li><strong>Location Data:</strong> Your geographic coordinates are used solely to display nearby aircraft and calculate their distance relative to your position (and, if explicitly enabled by you, to trigger proximity alerts).</li>
+      <li><strong>Push Notification Token (APNs):</strong> If you enable flyover alerts, an anonymous device token provided by Apple Push Notification service along with your alert preferences are stored on our relay server (Cloudflare Workers) strictly to deliver the requested alerts.</li>
+      <li><strong>In-App Purchases &amp; Subscriptions:</strong> All payments are processed directly by Apple via the App Store and validated using an anonymous identifier through RevenueCat. We never have access to your payment details.</li>
+    </ul>
+
+    <h2>2. Data Sharing &amp; Tracking</h2>
+    <p><strong>We do not sell, rent, or share your personal data with third parties for advertising or cross-app tracking.</strong></p>
+
+    <h2>3. Your Choices &amp; Deletion</h2>
+    <p>You can revoke location permissions or disable push notifications at any time in your iOS device settings (<em>Settings &gt; Flight Display</em>). Deleting the app stops all data processing on your device.</p>
+
+    <h2>4. Contact</h2>
+    <p>If you have any questions regarding this Privacy Policy, please contact us via <a href="https://github.com/sebnoel/radar/issues" target="_blank" rel="noopener">github.com/sebnoel/radar</a>.</p>
+  </div>
+</body>
+</html>

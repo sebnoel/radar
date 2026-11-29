@@ -169,8 +169,8 @@
           </select>
         </label>
 
-        <label>Angle zénithal maximum (°)
-          <input id="notifAngle" type="number" min="1" max="85" step="1" value="15">
+        <label>Rayon de la zone d'alerte (km)
+          <input id="notifRadius" type="number" min="0.5" max="100" step="0.5" value="5">
         </label>
 
         <div class="row">
@@ -266,6 +266,18 @@
           <option value="off">Désactivés</option>
         </select>
       </label>
+
+      <label>Durée de l’affichage automatique (s)
+        <select id="spotlightDuration">
+          <option value="0">Désactivé</option>
+          <option value="5">5</option>
+          <option value="10">10</option>
+          <option value="15">15</option>
+          <option value="20">20</option>
+          <option value="25">25</option>
+          <option value="30">30</option>
+        </select>
+      </label>
     </div>
 
     <button id="save" type="button" class="p">Enregistrer</button>
@@ -304,7 +316,7 @@ if (IS_NATIVE_IOS && window.Capacitor?.Plugins?.PushNotifications){
   window.Capacitor.Plugins.PushNotifications.addListener('pushNotificationActionPerformed', action => {
     const d = action?.notification?.data || {};
     if (d.hex){ pickedHex = d.hex; pickedUntil = Date.now() + 120000; }
-    if (d.view === 'radar' || d.hex) showRadar();
+    if (d.view === 'radar' || d.hex) showRadar(10000, false, true);
   });
 }
 
@@ -440,6 +452,7 @@ function drawLogo(icao){
 }
 
 const scene = { logo:'', l1:'', l2:'', l3:'', l4:'', l5l:'', l5r:'', l6:'', bar:0, barFull:false, barColor:GREEN, c1:WHITE, c2:WHITE, c3:WHITE, c4:WHITE, c5l:WHITE, c5r:WHITE, c6:WHITE };
+let ledAlertBorder = false;
 const TX = 40, TR = 124, XL = 4, XR = 124;
 function compose(){
   fb.fill(0);
@@ -476,6 +489,15 @@ function paint(){
   cvs.style.width = (W*p/dpr)+'px'; cvs.style.height = (H*p/dpr)+'px';
   lit.width = W*p; lit.height = H*p;
   const lc = lit.getContext('2d'), r = p*0.40;
+  if (ledAlertBorder){
+    const color = [135, 80, 25];
+    const dot = (x, y) => {
+      const i = (y * W + x) * 3;
+      fb[i] = color[0]; fb[i+1] = color[1]; fb[i+2] = color[2];
+    };
+    for (let x=0; x<W; x++){ dot(x, 0); dot(x, H-1); }
+    for (let y=1; y<H-1; y++){ dot(0, y); dot(W-1, y); }
+  }
   ctx.fillStyle = '#05060a'; ctx.fillRect(0,0,cvs.width,cvs.height);
   ctx.fillStyle = '#10131a'; ctx.beginPath();
   for (let y=0;y<H;y++) for (let x=0;x<W;x++){ const i=(y*W+x)*3; if (!(fb[i]|fb[i+1]|fb[i+2])){ ctx.moveTo((x+.5)*p+r,(y+.5)*p); ctx.arc((x+.5)*p,(y+.5)*p,r*.8,0,6.2832); } }
@@ -493,10 +515,10 @@ addEventListener('resize', paint);
 
 /* ============ Données de vol ============ */
 const DEFAULTS = {
-  radius:30, refresh:10, lat:48.8566, lon:2.3522,
+  radius:30, refresh:10, spotlightDuration:5, lat:48.8566, lon:2.3522,
   follow:'', radarInfo1:'route', radarInfo2:'vrate', scaleDir:45, city:'Paris', showMap:true,
   satMode:'sky',
-  notifEnabled:false, notifLocMode:'fixed', notifStart:'09:00', notifEnd:'00:00', notifAngle:15, ntfyTopic:'', updatedAt:0
+  notifEnabled:false, notifLocMode:'fixed', notifStart:'09:00', notifEnd:'00:00', notifRadius:5, ntfyTopic:'', updatedAt:0
 };
 let cfg = Object.assign({}, DEFAULTS);
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('fd-cfg') || '{}')); } catch(e){}
@@ -504,6 +526,10 @@ try { Object.assign(cfg, JSON.parse(localStorage.getItem('fd-cfg') || '{}')); } 
 function normalizeCfg(){
   cfg.radius = Math.min(200, Math.max(1, +cfg.radius || 30));
   cfg.refresh = Math.min(300, Math.max(2, +cfg.refresh || 10));
+  const spotlightDuration = Number(cfg.spotlightDuration);
+  cfg.spotlightDuration = Number.isInteger(spotlightDuration)
+    && spotlightDuration >= 0 && spotlightDuration <= 30 && spotlightDuration % 5 === 0
+    ? spotlightDuration : DEFAULTS.spotlightDuration;
   const INFO_KEYS = ['alt','route','speed','type','dist','track','vrate','none'];
   if (!INFO_KEYS.includes(cfg.radarInfo1)) cfg.radarInfo1 = DEFAULTS.radarInfo1;
   if (!INFO_KEYS.includes(cfg.radarInfo2)) cfg.radarInfo2 = DEFAULTS.radarInfo2;
@@ -516,7 +542,7 @@ function normalizeCfg(){
   if (!['fixed', 'gps'].includes(cfg.notifLocMode)) cfg.notifLocMode = 'fixed';
   if (!cfg.notifStart) cfg.notifStart = '09:00';
   if (!cfg.notifEnd) cfg.notifEnd = '00:00';
-  cfg.notifAngle = Math.min(85, Math.max(1, +cfg.notifAngle || 15));
+  cfg.notifRadius = Math.min(100, Math.max(0.5, +cfg.notifRadius || 5));
   cfg.follow = String(cfg.follow || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!cfg.ntfyTopic) cfg.ntfyTopic = 'radar-' + Math.random().toString(36).slice(2, 10);
   delete cfg.radarInfo;
@@ -528,7 +554,7 @@ try { localStorage.setItem('fd-cfg', JSON.stringify(cfg)); } catch(e){}
 const AIRLINES = { UAL:'United', AAL:'American', DAL:'Delta', SWA:'Southwest', JBU:'JetBlue', ACA:'Air Canada', AFR:'Air France', BAW:'British Air', DLH:'Lufthansa', KLM:'KLM', RYR:'Ryanair', EZY:'easyJet', UAE:'Emirates', IBE:'Iberia', VLG:'Vueling', TVF:'Transavia', SWR:'Swiss', SAS:'SAS', TAP:'TAP Portugal', FDX:'FedEx', UPS:'UPS', QTR:'Qatar', THY:'Turkish', ETD:'Etihad', AZA:'ITA Airways', AUA:'Austrian', BEL:'Brussels', FIN:'Finnair', EIN:'Aer Lingus', NAX:'Norwegian', WZZ:'Wizz Air', ELY:'El Al', SIA:'Singapore', CPA:'Cathay', ANA:'ANA', JAL:'JAL', KAL:'Korean Air', QFA:'Qantas', OCN:'Discover', EWG:'Eurowings', CFG:'Condor', TOM:'TUI', TUI:'TUI', EXS:'Jet2', BCS:'DHL (EAT)', GEC:'Lufthansa Cargo', CLX:'Cargolux', MSR:'EgyptAir', RAM:'Royal Air Maroc', DAH:'Air Algerie', TAR:'Tunisair', AEE:'Aegean', LOT:'LOT Polish', CSA:'Czech Airlines', BTI:'airBaltic', HOP:'Air France Hop', AEA:'Air Europa', VOE:'Volotea', EZS:'easyJet CH', TRA:'Transavia', SXS:'SunExpress', PGT:'Pegasus', EJU:'easyJet' };
 const TYPES = { B737:'Boeing 737', B738:'Boeing 737-800', B739:'Boeing 737-900', B38M:'Boeing 737 MAX 8', B752:'Boeing 757-200', B763:'Boeing 767-300', B772:'Boeing 777-200', B77W:'Boeing 777-300ER', B788:'Boeing 787-8', B789:'Boeing 787-9', B744:'Boeing 747-400', A318:'Airbus A318', A319:'Airbus A319', A320:'Airbus A320', A321:'Airbus A321', A20N:'Airbus A320neo', A21N:'Airbus A321neo', A332:'Airbus A330-200', A333:'Airbus A330-300', A359:'Airbus A350-900', A388:'Airbus A380', E170:'Embraer 170', E190:'Embraer 190', E195:'Embraer 195', CRJ9:'CRJ-900', AT76:'ATR 72-600', DH8D:'Dash 8 Q400' };
 const routeCache = {};
-let planes = [], idx = 0, timer = null, rotTimer = null, lastSource = '';
+let planes = [], alertPlanes = [], idx = 0, timer = null, rotTimer = null, lastSource = '';
 
 /* ---- Décalage temporaire de la carte (panoramique) ---- */
 let panLat = 0, panLon = 0, panAnim = null;
@@ -561,7 +587,11 @@ $('recenter').onclick = e => {
 };
 
 function status(m){ $('status').textContent = m; }
-function show(o){ Object.assign(scene, { logo:'', l1:'', l2:'', l3:'', l4:'', l5l:'', l5r:'', l6:'', bar:0, barFull:false, barColor:GREEN, c1:WHITE, c2:WHITE, c3:WHITE, c4:WHITE, c5l:WHITE, c5r:WHITE, c6:WHITE }, o); paint(); }
+function show(o){
+  if (spotlightLocked()) return;
+  Object.assign(scene, { logo:'', l1:'', l2:'', l3:'', l4:'', l5l:'', l5r:'', l6:'', bar:0, barFull:false, barColor:GREEN, c1:WHITE, c2:WHITE, c3:WHITE, c4:WHITE, c5l:WHITE, c5r:WHITE, c6:WHITE }, o);
+  paint();
+}
 
 function km(lat1,lon1,lat2,lon2){
   const R=6371, r=Math.PI/180, dLat=(lat2-lat1)*r, dLon=(lon2-lon1)*r;
@@ -574,22 +604,43 @@ async function getJSON(url, opt){ const r = await fetch(url, opt); if(!r.ok) thr
 async function fetchPlanes(){
   const cLat = panAnim ? cfg.lat : viewLat(), cLon = panAnim ? cfg.lon : viewLon();
   if (new URLSearchParams(location.search).has('demo')) return demoPlanes(cLat, cLon);
-  const nm = Math.min(250, Math.max(1, cfg.radius/1.852)).toFixed(1);
+
+  const alertRadius = cfg.notifEnabled ? cfg.notifRadius + 20 : 0;
+  const queryRadius = Math.max(cfg.radius * 1.25, alertRadius, 2);
+  const queries = [fetchPlanesAt(cLat, cLon, queryRadius)];
+  if (alertRadius > 0 && km(cLat, cLon, cfg.lat, cfg.lon) > queryRadius - alertRadius){
+    queries.push(fetchPlanesAt(cfg.lat, cfg.lon, alertRadius));
+  }
+  const results = await Promise.all(queries);
+  lastSource = [...new Set(results.map(result => result.source))].join('+');
+  const byHex = new Map();
+  for (const result of results){
+    for (const aircraft of result.aircraft){
+      const hex = String(aircraft.hex || '').replace(/^~/, '').trim().toLowerCase();
+      const key = hex || `${aircraft.flight || ''}:${aircraft.lat}:${aircraft.lon}`;
+      if (!byHex.has(key)) byHex.set(key, aircraft);
+    }
+  }
+  return [...byHex.values()];
+}
+
+async function fetchPlanesAt(cLat, cLon, radiusKm){
+  const nm = Math.min(250, Math.max(2, radiusKm / 1.852)).toFixed(1);
   const errs = [];
   const sources = [
     ['adsb.lol',      `${RELAY_URL}/v2/point/${cLat.toFixed(4)}/${cLon.toFixed(4)}/${nm}`],
     ['airplanes.live',`https://api.airplanes.live/v2/point/${cLat.toFixed(4)}/${cLon.toFixed(4)}/${nm}`]
   ];
   for (const [name,u] of sources){
-    try { const j = await getJSON(u); lastSource = name; return j.ac || j.aircraft || []; }
+    try { const j = await getJSON(u); return { source:name, aircraft:j.ac || j.aircraft || [] }; }
     catch(e){ errs.push(name+': '+e.message); }
   }
   try {
-    const dLat = cfg.radius/111, dLon = cfg.radius/(111*Math.cos(cLat*Math.PI/180));
+    const dLat = radiusKm/111, dLon = radiusKm/(111*Math.cos(cLat*Math.PI/180));
     const u = `https://opensky-network.org/api/states/all?lamin=${cLat-dLat}&lamax=${cLat+dLat}&lomin=${cLon-dLon}&lomax=${cLon+dLon}`;
-    const j = await getJSON(u); lastSource = 'opensky';
-    return (j.states||[]).filter(x=>!x[8]).map(x=>({ flight:(x[1]||'').trim(), hex:x[0], lon:x[5], lat:x[6],
-      alt_baro: x[7]!=null ? x[7]*3.281 : null, gs: x[9]!=null ? x[9]*1.944 : 0, track: x[10] ?? 0, t:'' }));
+    const j = await getJSON(u);
+    return { source:'opensky', aircraft:(j.states||[]).filter(x=>!x[8]).map(x=>({ flight:(x[1]||'').trim(), hex:x[0], lon:x[5], lat:x[6],
+      alt_baro: x[7]!=null ? x[7]*3.281 : null, gs: x[9]!=null ? x[9]*1.944 : 0, track: x[10] ?? 0, t:'' })) };
   } catch(e){ errs.push('opensky: '+e.message); }
   throw new Error(errs.join(' | '));
 }
@@ -645,6 +696,7 @@ async function fetchRoute(p){
 }
 
 function showError(m){
+  if (spotlightLocked()) return;
   const e = String(m).replace(/Failed to fetch/g,'blocked').split(' | ');
   show({ l1:'Network', l2:'Error', l4:'API unreachable', l5l:e[0]||'', l6:e[1]||'' });
 }
@@ -788,7 +840,20 @@ function showSatellite(rec){
 
 function render(){
   updateButtons();
-  if (pinned()){
+  if (isAutoBatchActive && activeSpotlightItem){
+    if (activeSpotlightItem.type === 'sat'){
+      const sRec = satRecords.find(s => s.id === activeSpotlightItem.id);
+      if (sRec){ activeSpotlightItem.snapshot = sRec; showSatellite(sRec); startSpotlightTimerAfterPaint(); return; }
+      if (activeSpotlightItem.snapshot){ showSatellite(activeSpotlightItem.snapshot); startSpotlightTimerAfterPaint(); return; }
+    } else if (activeSpotlightItem.type === 'plane'){
+      const itemHex = String(activeSpotlightItem.id || '').replace(/^~/, '').trim().toLowerCase();
+      const q = planes.find(a => String(a.hex || '').replace(/^~/, '').trim().toLowerCase() === itemHex);
+      if (q){ activeSpotlightItem.snapshot = Object.assign({}, q); showPlane(q); startSpotlightTimerAfterPaint(); return; }
+      if (activeSpotlightItem.snapshot){ showPlane(activeSpotlightItem.snapshot); startSpotlightTimerAfterPaint(); return; }
+    }
+    return;
+  }
+  if (!isAutoBatchActive && pinned()){
     if (followPlane) showPlane(followPlane);
     else if (followSeenAir) show({ l1:'Following', l2:cfg.follow, l4:'Signal lost', l5l:`Last seen ${hhmm(new Date(followLastSeen))}`, l6: followLow ? 'Probably landed' : '' });
     else show({ l1:'Following', l2:cfg.follow, l4:'Searching...', l5l:'Not in the air yet' });
@@ -813,14 +878,14 @@ async function tick(){
   const cLat = panAnim ? cfg.lat : viewLat(), cLon = panAnim ? cfg.lon : viewLon();
   try {
     const ac = await fetchPlanes();
-    planes = ac.filter(a => typeof a.lat==='number' && typeof a.lon==='number')
-               .map(a => Object.assign(a, {
-                 _d: km(cfg.lat, cfg.lon, a.lat, a.lon),
-                 _vd: km(cLat, cLon, a.lat, a.lon),
-                 _t: Date.now()
-               }))
-               .filter(a => a._vd <= cfg.radius)
-               .sort((a,b) => a._vd - b._vd);
+    alertPlanes = ac.filter(a => typeof a.lat==='number' && typeof a.lon==='number')
+                    .map(a => Object.assign(a, {
+                      _d: km(cfg.lat, cfg.lon, a.lat, a.lon),
+                      _vd: km(cLat, cLon, a.lat, a.lon),
+                      _t: Date.now()
+                    }))
+                    .sort((a,b) => a._vd - b._vd);
+    planes = alertPlanes.filter(a => a._vd <= cfg.radius);
     planes.slice(0, (cfg.radarInfo1 === 'route' || cfg.radarInfo2 === 'route') ? 12 : 3).forEach(fetchRoute);
     if (pickedHex && Date.now() < pickedUntil){
       const q = planes.find(a => a.hex === pickedHex);
@@ -828,7 +893,7 @@ async function tick(){
     }
     status(`${planes.length} avion(s) • source ${lastSource} • ${hhmm(new Date())}`);
   } catch(e){
-    planes = []; status('Erreur réseau : ' + e.message); console.error(e);
+    status('Erreur réseau : ' + e.message); console.error(e);
     if (cfg.follow) await fetchFollow();
     if (pinned()) render(); else { updateButtons(); showError(e.message); }
     return;
@@ -841,13 +906,18 @@ function start(){
   clearInterval(timer); clearInterval(rotTimer);
   tick();
   timer = setInterval(tick, Math.max(2, cfg.refresh)*1000);
-  rotTimer = setInterval(()=>{ if (pickedSat && Date.now() < pickedUntil) render(); else { idx++; render(); } }, 8000);
+  rotTimer = setInterval(()=>{
+    if (isAutoBatchActive) return;
+    if ((pickedSat || pickedHex) && Date.now() < pickedUntil) render();
+    else { idx++; render(); }
+  }, 8000);
 }
 
 /* ============ Satellites (CelesTrak + satellite.js) ============ */
 let satRecords = [];
 let satLastFetch = 0;
 let satFetching = false;
+let satCatalogInitialized = false;
 
 async function ensureSatellites(){
   if (cfg.satMode === 'off' || !window.satellite) return;
@@ -865,6 +935,7 @@ async function ensureSatellites(){
     }
     satRecords = list;
     satLastFetch = Date.now();
+    satCatalogInitialized = false;
   } catch(e){}
   finally { satFetching = false; }
 }
@@ -1105,7 +1176,7 @@ function buildSubPayload(overridePos){
     lat: pos.lat,
     lon: pos.lon,
     city: pos.label || pos.city || cfg.city,
-    angle: Math.min(85, Math.max(1, +$('notifAngle').value || 15)),
+    radius: Math.min(100, Math.max(0.5, +$('notifRadius').value || 5)),
     start: $('notifStart').value || '09:00',
     end: $('notifEnd').value || '00:00',
     apnsToken: IS_NATIVE_IOS ? nativeApnsToken : '',
@@ -1136,6 +1207,7 @@ function fillSettingsForm(){
   $('follow').value = cfg.follow || '';
   $('radarInfo1').value = cfg.radarInfo1;
   $('radarInfo2').value = cfg.radarInfo2;
+  $('spotlightDuration').value = String(cfg.spotlightDuration);
   $('scaleDir').value = String(cfg.scaleDir);
   $('satMode').value = cfg.satMode || 'sky';
 
@@ -1143,7 +1215,7 @@ function fillSettingsForm(){
   $('notifLocMode').value = cfg.notifLocMode || 'fixed';
   $('notifStart').value = cfg.notifStart || '09:00';
   $('notifEnd').value = cfg.notifEnd || '00:00';
-  $('notifAngle').value = cfg.notifAngle || 15;
+  $('notifRadius').value = cfg.notifRadius || 5;
   $('ntfyTopicInput').value = cfg.ntfyTopic;
   $('ntfyLink').href = `https://ntfy.sh/${cfg.ntfyTopic}`;
   updateNotifUI();
@@ -1227,13 +1299,14 @@ $('save').onclick = async () => {
     follow: $('follow').value.trim().toUpperCase().replace(/\s+/g,''),
     radarInfo1: $('radarInfo1').value,
     radarInfo2: $('radarInfo2').value,
+    spotlightDuration: Number($('spotlightDuration').value),
     scaleDir: +$('scaleDir').value,
     satMode: $('satMode').value,
     notifEnabled: $('notifEnabled').checked,
     notifLocMode: $('notifLocMode').value,
     notifStart: $('notifStart').value || '09:00',
     notifEnd: $('notifEnd').value || '00:00',
-    notifAngle: Math.min(85, Math.max(1, +$('notifAngle').value || 15)),
+    notifRadius: Math.min(100, Math.max(0.5, +$('notifRadius').value || 5)),
     ntfyTopic: newTopic,
     updatedAt: Date.now()
   };
@@ -1328,9 +1401,9 @@ function toggleFS(){
   else { (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el); }
 }
 let clickT = null;
-cvs.addEventListener('click', () => { clearTimeout(clickT); clickT = setTimeout(showRadar, 280); });
+cvs.addEventListener('click', () => { clearTimeout(clickT); clickT = setTimeout(() => showRadar(10000, false, true), 280); });
 cvs.addEventListener('dblclick', () => { clearTimeout(clickT); toggleFS(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') hideRadar(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') hideRadar(false, true); });
 addEventListener('keydown', e => { if ((e.key==='f' || e.key==='F') && !/INPUT/.test(document.activeElement.tagName)) toggleFS(); });
 
 /* ============ Vue radar ============ */
@@ -1341,8 +1414,60 @@ let autoLcdTimer = null;
 let screenPinned = false;
 let radarHoldUntil = 0;
 let autoSwitchLockUntil = 0;
+let startupIgnoreUntil = 0;
+const activeRadarGlows = new Map(); // key -> { color, expiresAt, pendingUntil }
+const zoneExitOrangeUntil = new Map();
+const preNotifiedUntil = new Map();
+const radarPresence = new Map(); // hexNorm -> { inside, lastSeen }
+let radarPresenceGeometry = null;
+const wasSatInDisc = new Set();
+let autoBatchQueue = [];
+let overflowQueue = [];
+let isAutoBatchActive = false;
+let activeSpotlightItem = null; // { type, id, isZoneAlert, snapshot } actuellement affiché
+let spotlightLockUntil = 0;
+let spotlightToken = 0;         // jeton anti-collision des timers
+let activeBatchCount = 0;
 const MIN_AUTO_STATE_MS = 5000;
 let pinDimTimer = null;
+
+function radarGlowPendingDeadline(now = Date.now()){
+  return now + Math.min(30000, Math.max(10000, cfg.refresh * 2000));
+}
+
+function registerRadarGlow(type, id, isZoneAlert = false, pendingUntil = null){
+  const key = type === 'plane'
+    ? 'plane:' + String(id || '').replace(/^~/, '').trim().toLowerCase()
+    : 'sat:' + id;
+  const color = type === 'plane' && isZoneAlert ? 'orange' : 'red';
+  activeRadarGlows.set(key, { color, expiresAt: null, pendingUntil });
+}
+
+function spotlightLocked(now = Date.now()){
+  return isAutoBatchActive && !!activeSpotlightItem && now < spotlightLockUntil;
+}
+
+function startSpotlightTimerAfterPaint(){
+  if (!isAutoBatchActive || !activeSpotlightItem || spotlightLockUntil) return;
+  const durationMs = cfg.spotlightDuration * 1000;
+  spotlightLockUntil = Date.now() + durationMs;
+  pickedUntil = spotlightLockUntil;
+  const tok = spotlightToken;
+  clearTimeout(autoLcdTimer);
+  autoLcdTimer = setTimeout(() => advanceAutoBatch(tok), durationMs + 20);
+}
+
+function cancelSpotlightByHuman(){
+  clearTimeout(autoLcdTimer);
+  spotlightToken++;
+  isAutoBatchActive = false;
+  activeSpotlightItem = null;
+  spotlightLockUntil = 0;
+  autoBatchQueue = [];
+  activeBatchCount = 0;
+  ledAlertBorder = false;
+  paint();
+}
 
 const SVG_PIN = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 17v5"/>
@@ -1379,7 +1504,7 @@ $('pinBtn').onclick = e => {
   e.stopPropagation();
   $('pinBtn').blur();
   screenPinned = !screenPinned;
-  if (screenPinned) clearTimeout(autoLcdTimer);
+  if (screenPinned) cancelSpotlightByHuman();
   updatePinUI();
 };
 
@@ -1487,12 +1612,18 @@ function sizeRadar(){
     rcv.height = h;
   }
 }
-function showRadar(holdMs = 10000, isAuto = false){
-  clearTimeout(autoLcdTimer);
+function showRadar(holdMs = 10000, isAuto = false, isHuman = false){
+  if (isHuman) cancelSpotlightByHuman();
+  else if (spotlightLocked()) return;
+  if (!isAuto && !isHuman){ clearTimeout(autoLcdTimer); isAutoBatchActive = false; activeSpotlightItem = null; spotlightLockUntil = 0; spotlightToken++; }
   const now = Date.now();
   const lockMs = isAuto ? Math.max(holdMs, MIN_AUTO_STATE_MS) : holdMs;
   if (lockMs > 0) radarHoldUntil = Math.max(radarHoldUntil, now + lockMs);
   view = 'radar';
+  const glowPendingUntil = radarGlowPendingDeadline(now);
+  for (const entry of activeRadarGlows.values()){
+    if (entry.expiresAt === null) entry.pendingUntil = glowPendingUntil;
+  }
   rcv.style.display = 'block';
   updateButtons();
   updateRecenterBtn();
@@ -1502,7 +1633,9 @@ function showRadar(holdMs = 10000, isAuto = false){
   ensureSatellites();
   requestAnimationFrame(radarLoop);
 }
-function hideRadar(isAuto = false){
+function hideRadar(isAuto = false, isHuman = false){
+  if (isHuman) cancelSpotlightByHuman();
+  else if (spotlightLocked() && !isAuto) return;
   autoSwitchLockUntil = isAuto ? (Date.now() + MIN_AUTO_STATE_MS) : 0;
   const wasPanned = Math.abs(panLat) > 1e-4 || Math.abs(panLon) > 1e-4;
   view = 'led';
@@ -1660,41 +1793,33 @@ function drawRadar(t){
   c.moveTo(cx - ayX, cy - ayY); c.lineTo(cx + ayX, cy + ayY);
   c.stroke();
 
-  // Zone d'alerte zénith (ancrée sur la position maison)
+  // Zone d'alerte en km de rayon (ancrée sur la position maison)
   if (cfg.notifEnabled){
-    const tanA = Math.tan((cfg.notifAngle || 15) * Math.PI / 180);
     const pxPerKm = R / cfg.radius;
-    const rCruisePx = 10.668 * tanA * pxPerKm;
-    const rLowPx = 3.048 * tanA * pxPerKm;
+    const rAlertPx = (cfg.notifRadius || 5) * pxPerKm;
 
     c.save();
     c.beginPath(); c.arc(cx, cy, R, 0, 6.2832); c.clip();
 
     c.fillStyle = 'rgba(255, 190, 60, 0.08)';
-    c.beginPath(); c.arc(homeX, homeY, rCruisePx, 0, 6.2832); c.fill();
+    c.beginPath(); c.arc(homeX, homeY, rAlertPx, 0, 6.2832); c.fill();
 
-    if (rCruisePx >= 4*d){
+    if (rAlertPx >= 4*d){
       c.setLineDash([5*d, 4*d]);
-      c.strokeStyle = 'rgba(255, 190, 60, 0.72)';
+      c.strokeStyle = 'rgba(255, 190, 60, 0.78)';
       c.lineWidth = 1.5*d;
-      c.beginPath(); c.arc(homeX, homeY, rCruisePx, 0, 6.2832); c.stroke();
-    }
-
-    if (rLowPx >= 8*d && rLowPx < rCruisePx - 10*d){
-      c.setLineDash([3*d, 4*d]);
-      c.strokeStyle = 'rgba(255, 190, 60, 0.35)';
-      c.lineWidth = 1.1*d;
-      c.beginPath(); c.arc(homeX, homeY, rLowPx, 0, 6.2832); c.stroke();
+      c.beginPath(); c.arc(homeX, homeY, rAlertPx, 0, 6.2832); c.stroke();
     }
     c.setLineDash([]);
 
-    if (rCruisePx >= 22*d && rCruisePx <= R - 14*d){
+    if (rAlertPx >= 22*d && rAlertPx <= R - 14*d){
       const zf = Math.max(9*d, R*0.022);
       c.font = mono(zf);
       c.fillStyle = 'rgba(255, 190, 60, 0.88)';
       c.textAlign = 'center';
       c.textBaseline = 'top';
-      c.fillText(`Zénith ${cfg.notifAngle}° (FL350)`, homeX, homeY + rCruisePx + 4*d);
+      const rLbl = cfg.notifRadius >= 10 ? Math.round(cfg.notifRadius) : cfg.notifRadius;
+      c.fillText(`Alerte ${rLbl} km`, homeX, homeY + rAlertPx + 4*d);
       c.textBaseline = 'middle';
     }
     c.restore();
@@ -1744,6 +1869,13 @@ function drawRadar(t){
 
   const now = Date.now();
   const s = Math.max(8*d, R*0.035), fs = Math.max(11*d, Math.min(18*d, R*0.04));
+  for (const [k, entry] of activeRadarGlows){
+    if (entry.expiresAt !== null && entry.expiresAt <= now){
+      activeRadarGlows.delete(k);
+    } else if (entry.expiresAt === null && entry.pendingUntil !== null && entry.pendingUntil <= now){
+      activeRadarGlows.delete(k);
+    }
+  }
 
   // Satellites
   satHits = [];
@@ -1777,7 +1909,25 @@ function drawRadar(t){
 
     for (const sat of visibleSats){
       const [spx, spy] = rotPt([sat.px, sat.py]);
+      let satGlow = activeRadarGlows.get('sat:' + sat.id);
+      if (satGlow && satGlow.expiresAt === null){
+        satGlow.expiresAt = now + 5000;
+        satGlow.pendingUntil = null;
+      }
+      const isGlowSat = !!satGlow;
       const isSatPicked = pickedSat && Date.now() < pickedUntil && sat.id === pickedSat;
+      if (isGlowSat){
+        const pulse = 0.55 + 0.45 * Math.sin(t / 110);
+        c.save();
+        c.fillStyle = `rgba(255, 59, 48, ${(0.22 * pulse).toFixed(2)})`;
+        c.beginPath(); c.arc(spx, spy, s * (2.6 + 0.5 * pulse), 0, 6.2832); c.fill();
+        c.strokeStyle = `rgba(255, 69, 58, ${(0.75 + 0.25 * pulse).toFixed(2)})`;
+        c.shadowColor = '#ff3b30';
+        c.shadowBlur = 22 * d;
+        c.lineWidth = 3.2 * d;
+        c.beginPath(); c.arc(spx, spy, s * (2.1 + 0.45 * pulse), 0, 6.2832); c.stroke();
+        c.restore();
+      }
       if (isSatPicked){
         c.strokeStyle = 'rgba(56, 189, 248, 0.92)';
         c.lineWidth = 1.6 * d;
@@ -1814,36 +1964,62 @@ function drawRadar(t){
     const vy = (p.lat - vLat)*kmy + dyStep;
     const [rpx, rpy] = rotateRadarVec(vx/cfg.radius*R, -vy/cfg.radius*R);
     const px = cx + rpx, py = cy + rpy;
-    if (Math.hypot(px-cx,py-cy) > R + s) continue;
+    if (Math.hypot(px-cx,py-cy) > R) continue;
 
     // Distance réelle par rapport à la maison (pour l'angle zénithal et l'info distance)
     const hx = (p.lon - cfg.lon)*homeKmx + dxStep;
     const hy = (p.lat - cfg.lat)*kmy + dyStep;
     const dkHome = Math.hypot(hx, hy);
-    const altKm = (typeof p.alt_baro === 'number' && p.alt_baro > 300) ? p.alt_baro * 0.0003048 : null;
-    const zAngle = altKm ? Math.atan2(dkHome, altKm) * 180 / Math.PI : 90;
+    const alertRadiusKm = cfg.notifRadius || 5;
+    const hexNorm = String(p.hex || '').replace(/^~/, '').trim().toLowerCase();
+    let gEntry = activeRadarGlows.get('plane:' + hexNorm);
+    if (gEntry && gEntry.expiresAt === null){
+      gEntry.expiresAt = now + 5000;
+      gEntry.pendingUntil = null;
+    }
+    const hasGlow = !!gEntry;
+    const isGlowRed = hasGlow && gEntry.color === 'red';
+    const isOrangeGlow = hasGlow && gEntry.color === 'orange';
     const isPicked = pickedHex && Date.now() < pickedUntil && p.hex === pickedHex;
-    const inAlert = (cfg.notifEnabled && zAngle <= cfg.notifAngle) || isPicked;
+    const insideAlertZone = cfg.notifEnabled && dkHome <= alertRadiusKm;
+    if (insideAlertZone) zoneExitOrangeUntil.set(hexNorm, now + 10000);
+    const inOrangeTrail = (zoneExitOrangeUntil.get(hexNorm) || 0) > now;
+    const inOrangeState = insideAlertZone || inOrangeTrail || isOrangeGlow;
+    const inAlert = inOrangeState || isPicked;
 
+    if (isGlowRed || isOrangeGlow){
+      const pulse = 0.55 + 0.45 * Math.sin(t / 110);
+      const rgb = isOrangeGlow ? '255, 149, 0' : '255, 59, 48';
+      const hexCol = isOrangeGlow ? '#ff9500' : '#ff3b30';
+      c.save();
+      c.fillStyle = `rgba(${rgb}, ${(0.24 * pulse).toFixed(2)})`;
+      c.beginPath(); c.arc(px, py, s * (2.7 + 0.55 * pulse), 0, 6.2832); c.fill();
+      c.strokeStyle = `rgba(${rgb}, ${(0.78 + 0.22 * pulse).toFixed(2)})`;
+      c.shadowColor = hexCol;
+      c.shadowBlur = 24 * d;
+      c.lineWidth = 3.4 * d;
+      c.beginPath(); c.arc(px, py, s * (2.15 + 0.45 * pulse), 0, 6.2832); c.stroke();
+      c.restore();
+    }
     if (inAlert){
-      c.strokeStyle = 'rgba(255, 190, 60, 0.9)';
+      c.strokeStyle = inOrangeState ? 'rgba(255, 149, 0, 0.95)' : 'rgba(255, 190, 60, 0.9)';
       c.lineWidth = 1.6*d;
       c.beginPath(); c.arc(px, py, s*1.85, 0, 6.2832); c.stroke();
     }
 
     c.save(); c.translate(px,py); c.rotate(tr - currentHeadingRad);
-    c.fillStyle = inAlert ? '#ffbe3c' : '#d6ff3a';
-    c.shadowColor = inAlert ? '#ffbe3c' : '#d6ff3a';
+    c.fillStyle = inOrangeState ? '#ff9500' : (inAlert ? '#ffbe3c' : '#d6ff3a');
+    c.shadowColor = inOrangeState ? '#ff9500' : (inAlert ? '#ffbe3c' : '#d6ff3a');
     c.shadowBlur = 10*d;
     c.beginPath(); PLANE.forEach(([a,b],i) => i ? c.lineTo(a*s,b*s) : c.moveTo(a*s,b*s)); c.closePath(); c.fill();
     c.restore(); c.shadowBlur = 0;
 
     const cs = (p.flight || p.hex || '?').trim(), infos = [radarInfoText(p, cs, dkHome, cfg.radarInfo1), radarInfoText(p, cs, dkHome, cfg.radarInfo2)].filter(Boolean);
     const followed = cfg.follow && cs === cfg.follow;
-    c.font = mono(fs); c.fillStyle = inAlert ? '#ffcf6e' : (followed ? '#ffffff' : '#e8ffe0');
+    c.font = mono(fs); c.fillStyle = inOrangeState ? '#ffaa33' : (inAlert ? '#ffcf6e' : (followed ? '#ffffff' : '#e8ffe0'));
     c.shadowColor = '#000'; c.shadowBlur = 4*d;
     const lx = px + s*1.4, ly = py - fs*0.15; c.fillText(cs, lx, ly);
-    if (infos.length){ c.font = mono(fs*0.75); c.fillStyle = inAlert ? 'rgba(255, 207, 110, 0.92)' : `rgba(${GL},.95)`; infos.forEach((t,i) => c.fillText(t, lx, ly + fs*(0.95 + i*0.85))); }
+    if (infos.length){ c.font = mono(fs*0.75); c.fillStyle = inOrangeState ? 'rgba(255, 170, 51, 0.95)' : (inAlert ? 'rgba(255, 207, 110, 0.92)' : `rgba(${GL},.95)`); infos.forEach((t,i) => c.fillText(t, lx, ly + fs*(0.95 + i*0.85))); }
     c.shadowBlur = 0;
     c.font = mono(fs);
     radarHits.push({ hex:p.hex, x:px, y:py, r:Math.max(30*d, s*2.5), lx, ly:ly-fs*0.6, lw:c.measureText(cs).width, lh:fs*(1.1 + infos.length*0.85) });
@@ -1856,7 +2032,7 @@ function drawRadar(t){
   const hudFont = Math.max(11*d, R*0.028);
   c.font = mono(hudFont); c.fillStyle = `rgba(${GL},.85)`; c.textAlign = 'left'; c.textBaseline = 'top';
   const acWord = planes.length > 1 ? 'aircrafts' : 'aircraft';
-  const hud = cfg.notifEnabled ? `${planes.length} ${acWord} · ${cfg.radius} km · zénith ≤ ${cfg.notifAngle}°` : `${planes.length} ${acWord} · ${cfg.radius} km`;
+  const hud = cfg.notifEnabled ? `${planes.length} ${acWord} · ${cfg.radius} km · alerte ≤ ${cfg.notifRadius} km` : `${planes.length} ${acWord} · ${cfg.radius} km`;
   c.fillText(hud, hudX, hudY);
 
   if (cfg.satMode !== 'off'){
@@ -2028,7 +2204,7 @@ function radarClick(e){
     if (dd < h.r && dd < bsd){ bestSat = h; bsd = dd; }
   }
   if (bestSat){
-    hideRadar();
+    hideRadar(false, true);
     pickedSat = bestSat.id; pickedHex = ''; pickedUntil = Date.now() + 120000;
     if (pinned()) followMode = 'normal';
     render();
@@ -2040,9 +2216,13 @@ function radarClick(e){
     const dd = inLabel ? 0 : Math.hypot(x-h.x, y-h.y);
     if (dd < h.r && dd < bd){ best = h; bd = dd; }
   }
-  hideRadar();
+  hideRadar(false, true);
   if (best){
     pickedHex = best.hex; pickedSat = ''; pickedUntil = Date.now() + 120000;
+    isAutoBatchActive = false;
+    activeSpotlightItem = null;
+    spotlightLockUntil = 0;
+    autoBatchQueue = [];
     if (pinned()) followMode = 'normal';
     const q = planes.find(a => a.hex === best.hex); if (q) fetchRoute(q);
     render();
@@ -2064,89 +2244,333 @@ wake();
 
 async function keepAwake(){ try { await navigator.wakeLock?.request('screen'); } catch(e){} }
 
-/* ============ Bascule auto LCD (10s) lors d'une entrée en zone d'alerte ============ */
-function triggerAutoLcd(type, id){
-  if (screenPinned || Date.now() < radarHoldUntil || Date.now() < autoSwitchLockUntil) return;
-  if ($('settings').classList.contains('open')) return;
-  const now = Date.now();
-  const key = type + ':' + id;
-  if ((alertSeenUntil.get(key) || 0) > now) return;
-  alertSeenUntil.set(key, now + 120000); // Évite de redéclencher pendant 2 min pour le même appareil
+/* ============ Bascule auto LCD (5s/appareil, par lots de 5 max) ============ */
+function isWithinNotifWindow(nowDate = new Date()){
+  const start = cfg.notifStart || '09:00';
+  const end = cfg.notifEnd || '00:00';
+  const cur = nowDate.toTimeString().slice(0, 5);
+  if (start === end) return true;
+  if (start < end) return cur >= start && cur < end;
+  return cur >= start || cur < end;
+}
 
-  if (type === 'plane'){
-    pickedHex = id;
-    pickedSat = '';
-    const q = planes.find(a => a.hex === id);
-    if (q) fetchRoute(q);
-  } else {
-    pickedSat = id;
-    pickedHex = '';
+function sendLocalZenithAlert(p, etaSec){
+  const now = Date.now();
+  if (!cfg.notifEnabled || !isWithinNotifWindow(new Date(now))) return;
+  const alertKey = 'plane:' + String(p.hex || '').replace(/^~/, '').trim().toLowerCase();
+  if ((preNotifiedUntil.get(alertKey) || 0) > now) return;
+  preNotifiedUntil.set(alertKey, now + 120000);
+
+  const cs = (p.flight || p.hex || 'Vol').trim();
+  const alt = typeof p.alt_baro === 'number' ? `FL${Math.round(p.alt_baro/100)}` : '';
+  const rt = routeCache[cs]?.text ? ` (${routeCache[cs].text})` : '';
+  const body = `${cs}${rt} ${alt} entre dans la zone (${cfg.notifRadius} km) dans ~${Math.max(1, Math.round(etaSec))}s`;
+
+  if (IS_NATIVE_IOS && window.Capacitor?.Plugins?.LocalNotifications){
+    const LN = window.Capacitor.Plugins.LocalNotifications;
+    LN.checkPermissions().then(perm => perm.display === 'granted' ? perm : LN.requestPermissions())
+      .then(perm => {
+        if (perm.display === 'granted'){
+          LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 1e6), title: 'Alerte Zénith', body, extra: { hex: p.hex, view: 'radar' } }] });
+        }
+      }).catch(()=>{});
+  } else if ('Notification' in window){
+    if (Notification.permission === 'granted') new Notification('Alerte Zénith', { body });
+    else if (Notification.permission === 'default') Notification.requestPermission().then(perm => { if (perm === 'granted') new Notification('Alerte Zénith', { body }); });
   }
-  pickedUntil = now + 10000;
+}
+
+function sendLocalSatelliteAlert(sat, etaSec){
+  const now = Date.now();
+  if (!cfg.notifEnabled || !isWithinNotifWindow(new Date(now))) return;
+  const alertKey = 'sat:' + sat.id;
+  if ((preNotifiedUntil.get(alertKey) || 0) > now) return;
+  preNotifiedUntil.set(alertKey, now + 120000);
+
+  const body = `${sat.name} entre dans la zone (${cfg.notifRadius} km) dans ~${Math.max(1, Math.round(etaSec))}s`;
+  if (IS_NATIVE_IOS && window.Capacitor?.Plugins?.LocalNotifications){
+    const LN = window.Capacitor.Plugins.LocalNotifications;
+    LN.checkPermissions().then(perm => perm.display === 'granted' ? perm : LN.requestPermissions())
+      .then(perm => {
+        if (perm.display === 'granted'){
+          LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 1e6), title: 'Alerte Satellite', body, extra: { satId: sat.id, view: 'radar' } }] });
+        }
+      }).catch(()=>{});
+  } else if ('Notification' in window){
+    if (Notification.permission === 'granted') new Notification('Alerte Satellite', { body });
+    else if (Notification.permission === 'default') Notification.requestPermission().then(perm => { if (perm === 'granted') new Notification('Alerte Satellite', { body }); });
+  }
+}
+
+function advanceAutoBatch(expectedToken = spotlightToken){
+  if (expectedToken !== spotlightToken) return;
+  if (screenPinned || $('settings').classList.contains('open')){
+    isAutoBatchActive = false;
+    activeSpotlightItem = null;
+    spotlightLockUntil = 0;
+    autoBatchQueue = [];
+    ledAlertBorder = false;
+    paint();
+    spotlightToken++;
+    return;
+  }
+  const now = Date.now();
+  if (isAutoBatchActive && now < spotlightLockUntil){
+    clearTimeout(autoLcdTimer);
+    const tok = spotlightToken;
+    autoLcdTimer = setTimeout(() => advanceAutoBatch(tok), spotlightLockUntil - now + 20);
+    return;
+  }
+  if (cfg.spotlightDuration === 0){
+    for (const item of [activeSpotlightItem, ...autoBatchQueue, ...overflowQueue]){
+      if (item) registerRadarGlow(item.type, item.id, item.isZoneAlert, radarGlowPendingDeadline(now));
+    }
+    clearTimeout(autoLcdTimer);
+    isAutoBatchActive = false;
+    activeSpotlightItem = null;
+    spotlightLockUntil = 0;
+    autoBatchQueue = [];
+    overflowQueue = [];
+    activeBatchCount = 0;
+    pickedHex = '';
+    pickedSat = '';
+    pickedUntil = 0;
+    ledAlertBorder = false;
+    paint();
+    spotlightToken++;
+    if (view === 'led') showRadar(0, true);
+    return;
+  }
+  if (!autoBatchQueue.length){
+    isAutoBatchActive = false;
+    activeSpotlightItem = null;
+    spotlightLockUntil = 0;
+    activeBatchCount = 0;
+    pickedHex = '';
+    pickedSat = '';
+    pickedUntil = 0;
+    ledAlertBorder = false;
+    paint();
+    spotlightToken++;
+    if (view === 'led') showRadar(0, true);
+    return;
+  }
+
+  isAutoBatchActive = true;
+  const item = autoBatchQueue.shift();
+  activeSpotlightItem = item;
+  spotlightLockUntil = 0;
+  spotlightToken++;
+  ledAlertBorder = !!item.isZoneAlert;
+  if (item.type === 'plane'){
+    pickedHex = item.id;
+    pickedSat = '';
+    const q = planes.find(a => String(a.hex || '').toLowerCase() === String(item.id || '').toLowerCase()) || item.snapshot;
+    registerRadarGlow(item.type, item.id, item.isZoneAlert);
+    if (q){
+      item.snapshot = Object.assign({}, q);
+      fetchRoute(q);
+    }
+  } else {
+    pickedSat = item.id;
+    pickedHex = '';
+    const sRec = satRecords.find(s => s.id === item.id);
+    if (sRec) item.snapshot = sRec;
+    registerRadarGlow(item.type, item.id, item.isZoneAlert);
+  }
   if (pinned()) followMode = 'normal';
 
   if (view === 'radar') hideRadar(true);
-  else render();
+  render();
+}
 
-  clearTimeout(autoLcdTimer);
-  const scheduleReturn = () => {
-    const wait = Math.max(10000 - (Date.now() - now), autoSwitchLockUntil - Date.now(), 0);
-    autoLcdTimer = setTimeout(() => {
-      if (Date.now() < autoSwitchLockUntil) return scheduleReturn();
-      pickedHex = '';
-      pickedSat = '';
-      pickedUntil = 0;
-      if (!screenPinned && view === 'led' && !$('settings').classList.contains('open')) showRadar(0, true);
-    }, wait);
-  };
-  scheduleReturn();
+function enqueueAutoSpotlight(type, id, isZoneAlert = false){
+  const now = Date.now();
+  if (now < startupIgnoreUntil) return;
+  if (screenPinned || $('settings').classList.contains('open')) return;
+  if (cfg.spotlightDuration === 0){
+    registerRadarGlow(type, id, isZoneAlert, radarGlowPendingDeadline(now));
+    return;
+  }
+
+  // Capture immédiate du snapshot pour garantir un affichage complet de 5s même si planes[] change
+  let snapshot = null;
+  if (type === 'plane'){
+    const found = alertPlanes.find(a => String(a.hex || '').replace(/^~/, '').trim().toLowerCase() === String(id || '').replace(/^~/, '').trim().toLowerCase());
+    if (found) snapshot = Object.assign({}, found);
+  } else {
+    snapshot = satRecords.find(s => s.id === id) || null;
+  }
+  const item = { type, id, isZoneAlert, snapshot };
+  const inManualLed = view === 'led' && !isAutoBatchActive && pickedUntil > now;
+  if (inManualLed || now < radarHoldUntil || now < autoSwitchLockUntil){
+    overflowQueue.push(item);
+    return;
+  }
+
+  if (isAutoBatchActive){
+    if (activeBatchCount < 5){
+      autoBatchQueue.push(item);
+      activeBatchCount++;
+    } else {
+      overflowQueue.push(item);
+    }
+    return;
+  }
+
+  autoBatchQueue = [item];
+  while (autoBatchQueue.length < 5 && overflowQueue.length > 0){
+    autoBatchQueue.push(overflowQueue.shift());
+  }
+  activeBatchCount = autoBatchQueue.length;
+  advanceAutoBatch();
 }
 
 function checkAlertEntries(){
   const now = Date.now();
   for (const [k, exp] of alertSeenUntil){ if (exp <= now) alertSeenUntil.delete(k); }
-  if (screenPinned || now < radarHoldUntil || now < autoSwitchLockUntil) return;
-  if (view !== 'radar' || $('settings').classList.contains('open')) return;
+  for (const [k, exp] of zoneExitOrangeUntil){ if (exp <= now) zoneExitOrangeUntil.delete(k); }
+  for (const [k, exp] of preNotifiedUntil){ if (exp <= now) preNotifiedUntil.delete(k); }
+  for (const [hex, state] of radarPresence){ if (now - state.lastSeen > 600000) radarPresence.delete(hex); }
+  if ($('settings').classList.contains('open')) return;
 
-  // 1. Vérification des avions dans le disque d'alerte zénithal
-  if (cfg.notifEnabled){
-    const homeKmx = 111.32 * Math.cos(cfg.lat * Math.PI / 180);
-    const kmy = 110.57;
-    for (const p of planes){
-      if (!p.hex || typeof p.alt_baro !== 'number' || p.alt_baro <= 300) continue;
-      const tr = (p.track || 0) * Math.PI / 180;
-      const v = (p.gs || 0) * 1.852 / 3600 * Math.min(30, (now - (p._t || now)) / 1000);
-      const hx = (p.lon - cfg.lon) * homeKmx + Math.sin(tr) * v;
-      const hy = (p.lat - cfg.lat) * kmy + Math.cos(tr) * v;
-      const dkHome = Math.hypot(hx, hy);
-      const altKm = p.alt_baro * 0.0003048;
-      const zAngle = Math.atan2(dkHome, altKm) * 180 / Math.PI;
-      if (zAngle <= cfg.notifAngle){
-        triggerAutoLcd('plane', p.hex);
-        return;
-      }
-    }
+  if (overflowQueue.length > 0 && !screenPinned && view === 'radar' && now >= radarHoldUntil && now >= autoSwitchLockUntil && now >= startupIgnoreUntil){
+    autoBatchQueue = overflowQueue.splice(0, 5);
+    activeBatchCount = autoBatchQueue.length;
+    advanceAutoBatch();
+    return;
   }
 
-  // 2. Vérification des satellites visibles dans le cercle radar
-  if (isSatDisplayAllowed(new Date(now)) && window.satellite && satRecords.length){
+  // 1. Vérification des avions :
+  //    - Entrée dans le radar (dkHome <= cfg.radius) => LED 5s + halo rouge 5s
+  //    - Approche (15s avant) ou entrée dans la zone d'alerte (dkHome <= cfg.notifRadius) => Notif + LED 5s + orange + halo orange 5s
+  const homeKmx = 111.32 * Math.cos(cfg.lat * Math.PI / 180);
+  const kmy = 110.57;
+  const alertRadiusKm = cfg.notifRadius || 5;
+  const radarLat = viewLat(), radarLon = viewLon();
+  const radarKmx = 111.32 * Math.cos(radarLat * Math.PI / 180);
+  if (!radarPresenceGeometry
+      || radarPresenceGeometry.lat !== radarLat
+      || radarPresenceGeometry.lon !== radarLon
+      || radarPresenceGeometry.radius !== cfg.radius){
+    radarPresence.clear();
+    radarPresenceGeometry = { lat: radarLat, lon: radarLon, radius: cfg.radius };
+  }
+  for (const p of alertPlanes){
+    if (!p.hex) continue;
+    const tr = (p.track || 0) * Math.PI / 180;
+    const speedKmS = (p.gs || 0) * 1.852 / 3600;
+    const dtSec = Math.min(30, (now - (p._t || now)) / 1000);
+    const hx = (p.lon - cfg.lon) * homeKmx + Math.sin(tr) * speedKmS * dtSec;
+    const hy = (p.lat - cfg.lat) * kmy + Math.cos(tr) * speedKmS * dtSec;
+    const dkHome = Math.hypot(hx, hy);
+    const hxRadar = (p.lon - radarLon) * radarKmx + Math.sin(tr) * speedKmS * dtSec;
+    const hyRadar = (p.lat - radarLat) * kmy + Math.cos(tr) * speedKmS * dtSec;
+    const dkRadar = Math.hypot(hxRadar, hyRadar);
+
+    const hx15 = hx + Math.sin(tr) * speedKmS * 15;
+    const hy15 = hy + Math.cos(tr) * speedKmS * 15;
+    const dkHome15 = Math.hypot(hx15, hy15);
+
+    const inRadar = dkRadar <= cfg.radius;
+    const inOrApproachingAlert = cfg.notifEnabled && (dkHome <= alertRadiusKm || dkHome15 <= alertRadiusKm);
+    const hexNorm = String(p.hex).replace(/^~/, '').trim().toLowerCase();
+    const radarKey = 'plane:' + hexNorm;
+    const alertKey = 'plane-alert:' + hexNorm;
+    const previousPresence = radarPresence.get(hexNorm);
+    const justEnteredRadar = inRadar && previousPresence?.inside === false;
+    radarPresence.set(hexNorm, { inside: inRadar, lastSeen: now });
+    if (cfg.notifEnabled && dkHome <= alertRadiusKm){
+      zoneExitOrangeUntil.set(hexNorm, now + 10000);
+    }
+
+    if (now < startupIgnoreUntil){
+      if (inRadar) alertSeenUntil.set(radarKey, now + 120000);
+      if (inOrApproachingAlert) alertSeenUntil.set(alertKey, now + 120000);
+      continue;
+    }
+
+    // Priorité 1 : Approche (15s avant) ou entrée dans la zone d'alerte
+    if (inOrApproachingAlert && (alertSeenUntil.get(alertKey) || 0) <= now){
+      alertSeenUntil.set(alertKey, now + 120000);
+      alertSeenUntil.set(radarKey, now + 120000);
+      zoneExitOrangeUntil.set(hexNorm, now + (dkHome <= alertRadiusKm ? 10000 : 25000));
+      sendLocalZenithAlert(p, dkHome <= alertRadiusKm ? 0 : 15);
+      enqueueAutoSpotlight('plane', p.hex, true);
+      continue;
+    }
+
+    // Priorité 2 : Uniquement lors du franchissement du bord extérieur du disque radar
+    if (justEnteredRadar && (alertSeenUntil.get(radarKey) || 0) <= now){
+      alertSeenUntil.set(radarKey, now + 120000);
+      enqueueAutoSpotlight('plane', p.hex, false);
+    }
+  }
+  // 2. Satellites : même disque d'affichage, mais aucune alerte hors plage autorisée (ex. mode nuit).
+  const nowDate = new Date(now);
+  if (!isSatDisplayAllowed(nowDate)){
+    wasSatInDisc.clear();
+    satCatalogInitialized = false;
+  } else if (window.satellite && satRecords.length){
     const satLib = window.satellite;
-    const nowDate = new Date(now);
     const g = satLib.gstime(nowDate);
-    const obsGd = { longitude: satLib.degreesToRadians(cfg.lon), latitude: satLib.degreesToRadians(cfg.lat), height: 0.05 };
+    const futureDate = new Date(now + 15000);
+    const g15 = satLib.gstime(futureDate);
+    const radarLat = viewLat(), radarLon = viewLon();
+    const obsGd = { longitude: satLib.degreesToRadians(radarLon), latitude: satLib.degreesToRadians(radarLat), height: 0.05 };
+    const isFirstSatPass = !satCatalogInitialized;
+    satCatalogInitialized = true;
+    const currentlyInSatDisc = new Set();
+
     for (const s of satRecords){
       const pv = satLib.propagate(s.satrec, nowDate);
       if (!pv || !pv.position) continue;
       const look = satLib.ecfToLookAngles(obsGd, satLib.eciToEcf(pv.position, g));
       const elevDeg = satLib.radiansToDegrees(look.elevation);
-      if (elevDeg < 15) continue;
-      if (cfg.satMode === 'ground'){
-        const geo = satLib.eciToGeodetic(pv.position, g);
-        if (km(cfg.lat, cfg.lon, satLib.radiansToDegrees(geo.latitude), satLib.radiansToDegrees(geo.longitude)) > cfg.radius) continue;
+      const geo = satLib.eciToGeodetic(pv.position, g);
+      const satLat = satLib.radiansToDegrees(geo.latitude);
+      const satLon = satLib.radiansToDegrees(geo.longitude);
+      const groundDistKm = km(cfg.lat, cfg.lon, satLat, satLon);
+      const radarDistKm = km(radarLat, radarLon, satLat, satLon);
+
+      const inSatDisc = cfg.satMode === 'ground'
+        ? elevDeg > 0 && radarDistKm <= cfg.radius
+        : elevDeg >= 15;
+      if (inSatDisc) currentlyInSatDisc.add(s.id);
+
+      let groundDistKm15 = Infinity;
+      const pv15 = cfg.notifEnabled ? satLib.propagate(s.satrec, futureDate) : null;
+      if (pv15?.position){
+        const geo15 = satLib.eciToGeodetic(pv15.position, g15);
+        groundDistKm15 = km(cfg.lat, cfg.lon, satLib.radiansToDegrees(geo15.latitude), satLib.radiansToDegrees(geo15.longitude));
       }
-      triggerAutoLcd('sat', s.id);
-      return;
+      const inOrApproachingAlert = cfg.notifEnabled
+        && (groundDistKm <= alertRadiusKm || (groundDistKm > alertRadiusKm && groundDistKm15 <= alertRadiusKm));
+      const discKey = 'sat-disc:' + s.id;
+      const alertKey = 'sat-alert:' + s.id;
+      const justEnteredSatDisc = inSatDisc && !wasSatInDisc.has(s.id);
+
+      if (now < startupIgnoreUntil || isFirstSatPass){
+        if (inSatDisc) alertSeenUntil.set(discKey, now + 120000);
+        if (inOrApproachingAlert) alertSeenUntil.set(alertKey, now + 120000);
+        continue;
+      }
+
+      if (inOrApproachingAlert && (alertSeenUntil.get(alertKey) || 0) <= now){
+        alertSeenUntil.set(alertKey, now + 120000);
+        alertSeenUntil.set(discKey, now + 120000);
+        sendLocalSatelliteAlert(s, groundDistKm <= alertRadiusKm ? 0 : 15);
+        enqueueAutoSpotlight('sat', s.id, true);
+        continue;
+      }
+
+      if (justEnteredSatDisc && (alertSeenUntil.get(discKey) || 0) <= now){
+        alertSeenUntil.set(discKey, now + 120000);
+        enqueueAutoSpotlight('sat', s.id, false);
+      }
     }
+    wasSatInDisc.clear();
+    for (const id of currentlyInSatDisc) wasSatInDisc.add(id);
   }
 }
 setInterval(checkAlertEntries, 1500);
@@ -2172,7 +2596,7 @@ async function pushBgNotifLocation(lat, lon){
       lat: +lat.toFixed(5),
       lon: +lon.toFixed(5),
       city: 'Position GPS',
-      angle: cfg.notifAngle || 15,
+      radius: cfg.notifRadius || 5,
       start: cfg.notifStart || '09:00',
       end: cfg.notifEnd || '00:00',
       apnsToken: IS_NATIVE_IOS ? nativeApnsToken : '',
@@ -2223,6 +2647,7 @@ async function syncBgNotifTracking(){
 
 /* ============ Démarrage & Synchronisation automatique ============ */
 const qp = new URLSearchParams(location.search);
+startupIgnoreUntil = Date.now() + 10000;
 if (qp.get('hex')) {
   pickedHex = qp.get('hex');
   pickedUntil = Date.now() + 120000;
