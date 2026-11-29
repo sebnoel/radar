@@ -5,7 +5,7 @@
 	<key>NSMotionUsageDescription</key>
 	<string>L&apos;accès aux capteurs permet d&apos;orienter le radar selon la direction du téléphone.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Votre position en arrière-plan permet de vous alerter lorsqu&apos;un avion passe au-dessus de vous, même lorsque l&apos;application est fermée.</string>
+	<string>Votre position est utilisée en arrière-plan pour actualiser les alertes d&apos;avions autour de vous pendant vos déplacements. Le suivi nécessite l&apos;autorisation « Toujours » et reste soumis aux règles d&apos;iOS.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Votre position permet de centrer le radar et d&apos;afficher les avions autour de vous.</string>
 	<key>CAPACITOR_DEBUG</key>

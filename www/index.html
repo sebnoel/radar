@@ -66,6 +66,7 @@
   #card label { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; font-size:13px; color:#a9b2c7; min-width:0; }
   #card input, #card select { width:100%; min-width:0; background:#0a0c11; border:1px solid #2a3040; color:#fff; border-radius:8px; padding:10px; font-size:16px; }
   #card .row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; min-width:0; }
+  #card .notif-help { font-size:12px; line-height:1.45; color:#8f9bb3; }
   #card button { border:0; border-radius:8px; padding:11px; font-size:15px; cursor:pointer; background:#2a3040; color:#fff; }
   #card button.p { background:#1c4fd6; width:100%; font-weight:500; }
   #card button.p:hover { background:#255be6; }
@@ -103,6 +104,7 @@
   #status { font-size:12px; color:#7d879c; min-height:1.2em; text-align:center; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
+<script src="i18n.js"></script>
 </head>
 <body>
 
@@ -112,45 +114,45 @@
   <button id="bNormal" type="button">Normal</button>
   <button id="bFollow" type="button"></button>
 </div>
-<button id="recenter" type="button" hidden>Recentrer</button>
+<button id="recenter" type="button" hidden data-i18n="recenter">Recentrer</button>
 <button id="pinBtn" type="button" aria-label="Figer l'écran actuel" title="Figer l'écran actuel"></button>
 <button id="orientBtn" type="button" hidden aria-label="Activer l'orientation boussole" title="Activer l'orientation boussole"></button>
-<button id="gear" aria-label="Paramètres">⚙</button>
+<button id="gear" aria-label="Paramètres" data-i18n-title="settings">⚙</button>
 
 <div id="settings">
   <div id="card">
     <div class="modal-head">
-      <h2>Paramètres</h2>
-      <button id="close" type="button" class="icon-close" aria-label="Fermer">✕</button>
+      <h2 data-i18n="settings">Paramètres</h2>
+      <button id="close" type="button" class="icon-close" aria-label="Fermer" data-i18n-title="close">✕</button>
     </div>
 
     <div class="tabs" role="tablist">
-      <button type="button" class="tab on" data-tab="pos">Position</button>
-      <button type="button" class="tab" data-tab="notif">Alertes</button>
-      <button type="button" class="tab" data-tab="radar">Radar</button>
+      <button type="button" class="tab on" data-tab="pos" data-i18n="tab_pos">Position</button>
+      <button type="button" class="tab" data-tab="notif" data-i18n="tab_notif">Alertes</button>
+      <button type="button" class="tab" data-tab="radar" data-i18n="tab_radar">Radar</button>
     </div>
 
     <!-- Onglet 1 : Position & suivi -->
     <div id="tab-pos" class="tab-panel">
-      <label>Ville ou position GPS
+      <label><span data-i18n="city_label">Ville ou position GPS</span>
         <div class="input-group">
-          <input id="city" type="text" placeholder="Tapez une ville…" autocomplete="off" spellcheck="false">
-          <button id="geo" type="button" title="Utiliser ma position GPS" aria-label="Utiliser ma position GPS">📍</button>
+          <input id="city" type="text" placeholder="Tapez une ville…" data-i18n-placeholder="city_placeholder" autocomplete="off" spellcheck="false">
+          <button id="geo" type="button" title="Utiliser ma position GPS" aria-label="Utiliser ma position GPS" data-i18n-title="geo_title">📍</button>
         </div>
       </label>
       <div id="cityResults" hidden></div>
 
       <div class="row">
-        <label>Rayon (km)
+        <label><span data-i18n="radius_label">Rayon (km)</span>
           <input id="radius" type="number" min="1" max="200" step="1">
         </label>
-        <label>Rafraîchissement (s)
+        <label><span data-i18n="refresh_label">Rafraîchissement (s)</span>
           <input id="refresh" type="number" min="2" max="300" step="1">
         </label>
       </div>
 
-      <label>Vol à suivre (indicatif, ex. AFR37LF)
-        <input id="follow" type="text" placeholder="vide = aucun" autocapitalize="characters" autocomplete="off" spellcheck="false">
+      <label><span data-i18n="follow_label">Vol à suivre (indicatif, ex. AFR37LF)</span>
+        <input id="follow" type="text" placeholder="vide = aucun" data-i18n-placeholder="follow_placeholder" autocapitalize="characters" autocomplete="off" spellcheck="false">
       </label>
     </div>
 
@@ -158,52 +160,53 @@
     <div id="tab-notif" class="tab-panel" hidden>
       <label class="chk">
         <input id="notifEnabled" type="checkbox">
-        <span>Activer les notifications zénith</span>
+        <span data-i18n="notif_enable">Activer les notifications zénith</span>
       </label>
 
       <div id="notifDetails" hidden>
-        <label>Zone des alertes
+        <label><span data-i18n="notif_zone_label">Zone des alertes</span>
           <select id="notifLocMode">
-            <option value="fixed">Notifications des vols à l'endroit sélectionné</option>
-            <option value="gps">Notifications des vols autour de ma position à tout moment</option>
+            <option value="fixed" data-i18n="notif_mode_fixed">Notifications des vols à l'endroit sélectionné</option>
+            <option value="gps" data-i18n="notif_mode_gps">Suivre ma position GPS pendant mes déplacements</option>
           </select>
         </label>
+        <p class="notif-help" data-i18n="notif_help">En mode GPS, le radar suit votre position et l'application met à jour les alertes en arrière-plan sur iOS si vous autorisez la localisation « Toujours ». Votre position actuelle est transmise au relais pour repérer les avions passant près du zénith (cône de 15°). La visibilité réelle dépend notamment de la météo. Sur le Web, le suivi fonctionne uniquement tant que cette page reste ouverte.</p>
 
-        <label>Rayon de la zone d'alerte (km)
+        <label><span data-i18n="notif_radius_label">Rayon de la zone d'alerte (km)</span>
           <input id="notifRadius" type="number" min="0.5" max="100" step="0.5" value="5">
         </label>
 
         <div class="row">
-          <label>Début (heure locale)
+          <label><span data-i18n="notif_start_label">Début (heure locale)</span>
             <input id="notifStart" type="time" value="09:00">
           </label>
-          <label>Fin (minuit = 00:00)
+          <label><span data-i18n="notif_end_label">Fin (minuit = 00:00)</span>
             <input id="notifEnd" type="time" value="00:00">
           </label>
         </div>
 
-        <button id="testNotif" type="button">Tester la notification</button>
+        <button id="testNotif" type="button" data-i18n="notif_test">Tester la notification</button>
       </div>
 
       <div class="sync-box web-only">
-        <label>Code de profil (synchro PC ↔ Mobile &amp; ntfy)
+        <label><span data-i18n="sync_code_label">Code de profil (synchro PC ↔ Mobile &amp; ntfy)</span>
           <div class="input-group">
             <input id="ntfyTopicInput" type="text" placeholder="radar-xxxxxxxx" autocomplete="off" spellcheck="false">
-            <button id="loadSync" type="button" class="btn-inline" title="Charger les paramètres liés à ce code">Charger</button>
+            <button id="loadSync" type="button" class="btn-inline" title="Charger les paramètres liés à ce code" data-i18n="sync_load" data-i18n-title="sync_load_title">Charger</button>
           </div>
         </label>
 
         <div class="ntfy-actions">
-          <button id="copySyncLink" type="button">Lien de synchro</button>
-          <a id="ntfyLink" class="btn-ntfy" href="#" target="_blank" rel="noopener">Ouvrir dans ntfy</a>
+          <button id="copySyncLink" type="button" data-i18n="sync_copy">Lien de synchro</button>
+          <a id="ntfyLink" class="btn-ntfy" href="#" target="_blank" rel="noopener" data-i18n="sync_ntfy">Ouvrir dans ntfy</a>
         </div>
       </div>
 
       <details class="pc-help web-only">
-        <summary>Synchroniser PC ↔ iPhone et installer ntfy</summary>
+        <summary data-i18n="sync_help_summary">Synchroniser PC ↔ iPhone et installer ntfy</summary>
         <div class="help-body">
-          <p><b>Synchroniser vos appareils :</b> cliquez sur <i>Enregistrer</i>, puis utilisez <b>Lien de synchro</b> pour ouvrir ce profil sur votre téléphone. Toute modification enregistrée sur l’un se répercute automatiquement sur l’autre.</p>
-          <p><b>Recevoir les alertes sur iPhone / Apple Watch :</b> installez l’app gratuite <b>ntfy</b>, appuyez sur <b>+</b> et entrez le code de profil ci-dessus.</p>
+          <p data-i18n-html="sync_help_p1"><b>Synchroniser vos appareils :</b> cliquez sur <i>Enregistrer</i>, puis utilisez <b>Lien de synchro</b> pour ouvrir ce profil sur votre téléphone. Toute modification enregistrée sur l’un se répercute automatiquement sur l’autre.</p>
+          <p data-i18n-html="sync_help_p2"><b>Recevoir les alertes sur iPhone / Apple Watch :</b> installez l’app gratuite <b>ntfy</b>, appuyez sur <b>+</b> et entrez le code de profil ci-dessus.</p>
         </div>
       </details>
     </div>
@@ -211,65 +214,65 @@
     <!-- Onglet 3 : Affichage Radar -->
     <div id="tab-radar" class="tab-panel" hidden>
       <div class="row">
-        <label>Info 1 (radar)
+        <label><span data-i18n="info1_label">Info 1 (radar)</span>
           <select id="radarInfo1">
-            <option value="alt">Altitude</option>
-            <option value="route">Origine → destination</option>
-            <option value="speed">Vitesse sol (kt)</option>
-            <option value="type">Type d’avion</option>
-            <option value="dist">Distance jusqu’à moi</option>
-            <option value="track">Cap (°)</option>
-            <option value="vrate">Montée / descente</option>
-            <option value="none">Aucune</option>
+            <option value="alt" data-i18n="opt_alt">Altitude</option>
+            <option value="route" data-i18n="opt_route">Origine → destination</option>
+            <option value="speed" data-i18n="opt_speed">Vitesse sol (kt)</option>
+            <option value="type" data-i18n="opt_type">Type d’avion</option>
+            <option value="dist" data-i18n="opt_dist">Distance jusqu’à moi</option>
+            <option value="track" data-i18n="opt_track">Cap (°)</option>
+            <option value="vrate" data-i18n="opt_vrate">Montée / descente</option>
+            <option value="none" data-i18n="opt_none">Aucune</option>
           </select>
         </label>
-        <label>Info 2 (en dessous)
+        <label><span data-i18n="info2_label">Info 2 (en dessous)</span>
           <select id="radarInfo2">
-            <option value="alt">Altitude</option>
-            <option value="route">Origine → destination</option>
-            <option value="speed">Vitesse sol (kt)</option>
-            <option value="type">Type d’avion</option>
-            <option value="dist">Distance jusqu’à moi</option>
-            <option value="track">Cap (°)</option>
-            <option value="vrate">Montée / descente</option>
-            <option value="none">Aucune</option>
+            <option value="alt" data-i18n="opt_alt">Altitude</option>
+            <option value="route" data-i18n="opt_route">Origine → destination</option>
+            <option value="speed" data-i18n="opt_speed">Vitesse sol (kt)</option>
+            <option value="type" data-i18n="opt_type">Type d’avion</option>
+            <option value="dist" data-i18n="opt_dist">Distance jusqu’à moi</option>
+            <option value="track" data-i18n="opt_track">Cap (°)</option>
+            <option value="vrate" data-i18n="opt_vrate">Montée / descente</option>
+            <option value="none" data-i18n="opt_none">Aucune</option>
           </select>
         </label>
       </div>
 
       <div class="row">
-        <label>Carte de fond
+        <label><span data-i18n="map_label">Carte de fond</span>
           <select id="showMap">
-            <option value="1">Oui</option>
-            <option value="0">Non</option>
+            <option value="1" data-i18n="yes">Oui</option>
+            <option value="0" data-i18n="no">Non</option>
           </select>
         </label>
-        <label>Échelles distance
+        <label><span data-i18n="scale_label">Échelles distance</span>
           <select id="scaleDir">
-            <option value="0">Nord</option>
-            <option value="45">Nord-Est</option>
-            <option value="90">Est</option>
-            <option value="135">Sud-Est</option>
-            <option value="180">Sud</option>
-            <option value="225">Sud-Ouest</option>
-            <option value="270">Ouest</option>
-            <option value="315">Nord-Ouest</option>
+            <option value="0" data-i18n="dir_n">Nord</option>
+            <option value="45" data-i18n="dir_ne">Nord-Est</option>
+            <option value="90" data-i18n="dir_e">Est</option>
+            <option value="135" data-i18n="dir_se">Sud-Est</option>
+            <option value="180" data-i18n="dir_s">Sud</option>
+            <option value="225" data-i18n="dir_sw">Sud-Ouest</option>
+            <option value="270" data-i18n="dir_w">Ouest</option>
+            <option value="315" data-i18n="dir_nw">Nord-Ouest</option>
           </select>
         </label>
       </div>
 
-      <label>Satellites (vue radar)
+      <label><span data-i18n="sat_label">Satellites (vue radar)</span>
         <select id="satMode">
-          <option value="sky">Visible dans le ciel (élév. ≥ 15°)</option>
-          <option value="night">Visible la nuit uniquement (coucher → lever du soleil)</option>
-          <option value="ground">Trace au sol (rayon radar)</option>
-          <option value="off">Désactivés</option>
+          <option value="sky" data-i18n="sat_sky">Visible dans le ciel (élév. ≥ 15°)</option>
+          <option value="night" data-i18n="sat_night">Visible la nuit uniquement (coucher → lever du soleil)</option>
+          <option value="ground" data-i18n="sat_ground">Trace au sol (rayon radar)</option>
+          <option value="off" data-i18n="sat_off">Désactivés</option>
         </select>
       </label>
 
-      <label>Durée de l’affichage automatique (s)
+      <label><span data-i18n="spotlight_label">Durée de l’affichage automatique (s)</span>
         <select id="spotlightDuration">
-          <option value="0">Désactivé</option>
+          <option value="0" data-i18n="opt_none">Désactivé</option>
           <option value="5">5</option>
           <option value="10">10</option>
           <option value="15">15</option>
@@ -280,7 +283,7 @@
       </label>
     </div>
 
-    <button id="save" type="button" class="p">Enregistrer</button>
+    <button id="save" type="button" class="p" data-i18n="save">Enregistrer</button>
     <div id="status"></div>
   </div>
 </div>
@@ -297,17 +300,17 @@ async function registerNativePush(){
   if (!IS_NATIVE_IOS || !Push) return nativeApnsToken;
   let perm = await Push.checkPermissions();
   if (perm.receive === 'prompt') perm = await Push.requestPermissions();
-  if (perm.receive !== 'granted') throw new Error('Autorisation notifications refusée dans Réglages iOS');
+  if (perm.receive !== 'granted') throw new Error(t('err_push_denied'));
 
   return new Promise((resolve, reject) => {
-    const t = setTimeout(() => resolve(nativeApnsToken), 5000);
+    const timeoutId = setTimeout(() => resolve(nativeApnsToken), 5000);
     Push.addListener('registration', tok => {
-      clearTimeout(t);
+      clearTimeout(timeoutId);
       nativeApnsToken = tok.value;
       try { localStorage.setItem('fd-apns-token', nativeApnsToken); } catch(e){}
       resolve(nativeApnsToken);
     });
-    Push.addListener('registrationError', err => { clearTimeout(t); reject(new Error(err?.error || 'Erreur APNs')); });
+    Push.addListener('registrationError', err => { clearTimeout(timeoutId); reject(new Error(err?.error || t('err_apns'))); });
     Push.register();
   });
 }
@@ -535,7 +538,9 @@ function normalizeCfg(){
   if (!INFO_KEYS.includes(cfg.radarInfo2)) cfg.radarInfo2 = DEFAULTS.radarInfo2;
   cfg.scaleDir = +cfg.scaleDir;
   if (!(cfg.scaleDir >= 0 && cfg.scaleDir < 360 && cfg.scaleDir % 45 === 0)) cfg.scaleDir = DEFAULTS.scaleDir;
-  if (!cfg.city) cfg.city = (cfg.lat === DEFAULTS.lat && cfg.lon === DEFAULTS.lon) ? 'Paris' : 'Ma position';
+  if (!cfg.city || cfg.city === 'Ma position' || cfg.city === 'My location') {
+    cfg.city = (cfg.lat === DEFAULTS.lat && cfg.lon === DEFAULTS.lon) ? 'Paris' : t('my_position');
+  }
   cfg.showMap = cfg.showMap !== false;
   if (!['sky', 'night', 'ground', 'off'].includes(cfg.satMode)) cfg.satMode = 'sky';
   cfg.notifEnabled = !!cfg.notifEnabled;
@@ -891,9 +896,9 @@ async function tick(){
       const q = planes.find(a => a.hex === pickedHex);
       if (q) fetchRoute(q);
     }
-    status(`${planes.length} avion(s) • source ${lastSource} • ${hhmm(new Date())}`);
+    status(t('status_planes', { n: planes.length, src: lastSource, time: hhmm(new Date()) }));
   } catch(e){
-    status('Erreur réseau : ' + e.message); console.error(e);
+    status(t('err_network', { msg: e.message })); console.error(e);
     if (cfg.follow) await fetchFollow();
     if (pinned()) render(); else { updateButtons(); showError(e.message); }
     return;
@@ -1124,22 +1129,22 @@ async function pushFullConfig(){
 }
 
 async function pullRemoteConfig(topic, force = false){
-  const t = cleanTopic(topic);
-  if (t.length < 4) return false;
-  const r = await fetch(`${RELAY_URL}/cfg/${encodeURIComponent(t)}?t=${Date.now()}`, {
+  const cleanedTopic = cleanTopic(topic);
+  if (cleanedTopic.length < 4) return false;
+  const r = await fetch(`${RELAY_URL}/cfg/${encodeURIComponent(cleanedTopic)}?t=${Date.now()}`, {
     cache: 'no-store'
   });
   if (!r.ok) {
     if (force) {
       const j = await r.json().catch(() => ({}));
-      throw new Error(j.error || 'Profil introuvable');
+      throw new Error(j.error || t('err_profile_not_found'));
     }
     return false;
   }
   const remote = await r.json();
   if (!remote || typeof remote !== 'object') return false;
   if (force || (remote.updatedAt && remote.updatedAt > (cfg.updatedAt || 0))) {
-    Object.assign(cfg, remote, { ntfyTopic: t });
+    Object.assign(cfg, remote, { ntfyTopic: cleanedTopic });
     normalizeCfg();
     saveCfg();
     resetPan();
@@ -1223,15 +1228,15 @@ function fillSettingsForm(){
 
 $('loadSync').onclick = async () => {
   const code = cleanTopic($('ntfyTopicInput').value);
-  if (code.length < 4) return status('Entrez un code de profil valide (4 caractères min.)');
+  if (code.length < 4) return status(t('sync_code_invalid'));
   try {
-    status('Chargement des réglages distants…');
+    status(t('sync_loading'));
     await pullRemoteConfig(code, true);
     fillSettingsForm();
     resetFollow(); idx = 0; start();
-    status('Réglages synchronisés depuis le profil ' + code + ' !');
+    status(t('sync_done', { code }));
   } catch(e) {
-    status('Impossible de charger : ' + e.message);
+    status(t('sync_fail', { msg: e.message }));
   }
 };
 
@@ -1240,7 +1245,7 @@ $('copySyncLink').onclick = async () => {
   const syncUrl = `${location.href.split('?')[0]}?sync=${encodeURIComponent(topic)}`;
   try {
     await navigator.clipboard.writeText(syncUrl);
-    status('Lien de synchro copié ! Ouvrez-le sur votre téléphone.');
+    status(t('sync_copied'));
   } catch(e) {
     status(syncUrl);
   }
@@ -1248,7 +1253,7 @@ $('copySyncLink').onclick = async () => {
 
 $('testNotif').onclick = async () => {
   try {
-    status('Envoi de la notification test…');
+    status(t('test_sending'));
     if (IS_NATIVE_IOS) await registerNativePush();
     const payload = buildSubPayload();
     const r = await fetch(`${RELAY_URL}/notify/test`, {
@@ -1259,9 +1264,9 @@ $('testNotif').onclick = async () => {
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
-    status('Notification test envoyée ! Vérifiez votre iPhone ou Apple Watch.');
+    status(t('test_sent'));
   } catch(e) {
-    status('Échec du test : ' + e.message);
+    status(t('test_fail', { msg: e.message }));
   }
 };
 
@@ -1274,7 +1279,7 @@ function openSettings(){
     .then(changed => {
       if (changed) {
         resetFollow(); idx = 0; start();
-        status('Paramètres mis à jour depuis l’autre appareil');
+        status(t('remote_updated'));
       }
     })
     .catch(() => {});
@@ -1286,8 +1291,8 @@ $('save').onclick = async () => {
   const txt = $('city').value.trim();
   if (!pos){
     if (txt && txt !== cfg.city){
-      try { status('Recherche de la ville…'); const r = await geocode(txt); if (!r.length) return status('Ville introuvable'); pos = r[0]; }
-      catch(e){ return status('Recherche de ville impossible : ' + e.message); }
+      try { status(t('city_searching')); const r = await geocode(txt); if (!r.length) return status(t('city_not_found')); pos = r[0]; }
+      catch(e){ return status(t('city_search_err', { msg: e.message })); }
     } else pos = { label:cfg.city, lat:cfg.lat, lon:cfg.lon };
   }
   const newTopic = cleanTopic($('ntfyTopicInput').value) || cfg.ntfyTopic;
@@ -1322,7 +1327,7 @@ $('save').onclick = async () => {
     ]);
     await syncBgNotifTracking();
   } catch(e) {
-    status('Réglages sauvés en local, mais synchro cloud impossible : ' + e.message);
+    status(t('save_local_only', { msg: e.message }));
     idx=0; start();
     return;
   }
@@ -1333,16 +1338,16 @@ $('save').onclick = async () => {
 /* Choix d'une ville (géocodage Open-Meteo) */
 let selPos = null, cityTimer = null, citySeq = 0;
 async function geocode(q){
-  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=fr&format=json`);
+  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${LANG}&format=json`);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json();
   return (j.results || []).map(x => ({ label:[x.name, x.admin1, x.country].filter((v,i,a) => v && a.indexOf(v) === i).join(', '), lat:x.latitude, lon:x.longitude }));
 }
 function showCities(list){
   const box = $('cityResults'); box.textContent = '';
-  if (!list.length){ const d = document.createElement('div'); d.className = 'none'; d.textContent = 'Aucune ville trouvée'; box.appendChild(d); }
+  if (!list.length){ const d = document.createElement('div'); d.className = 'none'; d.textContent = t('city_none'); box.appendChild(d); }
   list.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.label;
-    b.onclick = () => { selPos = c; $('city').value = c.label; box.hidden = true; status('Ville choisie : pensez à Enregistrer'); };
+    b.onclick = () => { selPos = c; $('city').value = c.label; box.hidden = true; status(t('city_selected')); };
     box.appendChild(b); });
   box.hidden = false;
 }
@@ -1353,11 +1358,11 @@ $('city').addEventListener('input', () => {
   const my = ++citySeq;
   cityTimer = setTimeout(async () => {
     try { const r = await geocode(q); if (my === citySeq) showCities(r); }
-    catch(e){ if (my === citySeq) status('Recherche de ville impossible : ' + e.message); }
+    catch(e){ if (my === citySeq) status(t('city_search_err', { msg: e.message })); }
   }, 350);
 });
 $('geo').onclick = async () => {
-  status('Recherche de la position…');
+  status(t('geo_searching'));
   try {
     const Geo = window.Capacitor?.Plugins?.Geolocation;
     if (IS_NATIVE_IOS && Geo) {
@@ -1366,31 +1371,31 @@ $('geo').onclick = async () => {
         perm = await Geo.requestPermissions();
       }
       if (perm.location !== 'granted') {
-        return status('Position refusée : autorisez-la dans Réglages > Confidentialité');
+        return status(t('geo_denied_ios'));
       }
       const pos = await Geo.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 });
-      selPos = { label: 'Ma position', lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) };
-      $('city').value = 'Ma position';
+      selPos = { label: t('my_position'), lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) };
+      $('city').value = t('my_position');
       $('cityResults').hidden = true;
-      status('Position trouvée : pensez à Enregistrer');
+      status(t('geo_found'));
       return;
     }
 
-    if (!navigator.geolocation) return status('Géolocalisation non disponible sur cet appareil');
+    if (!navigator.geolocation) return status(t('geo_not_supported'));
     navigator.geolocation.getCurrentPosition(
       pos => {
-        selPos = { label: 'Ma position', lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) };
-        $('city').value = 'Ma position';
+        selPos = { label: t('my_position'), lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) };
+        $('city').value = t('my_position');
         $('cityResults').hidden = true;
-        status('Position trouvée : pensez à Enregistrer');
+        status(t('geo_found'));
       },
-      err => status(err.code === 1 ? 'Position refusée : autorisez-la pour ce site dans les réglages de l’appareil'
-                  : err.code === 2 ? 'Position indisponible (service de localisation désactivé ?)'
-                  : 'Délai dépassé, réessayez'),
+      err => status(err.code === 1 ? t('geo_denied_web')
+                  : err.code === 2 ? t('geo_unavail')
+                  : t('geo_timeout')),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
     );
   } catch (e) {
-    status('Erreur GPS : ' + (e.message || 'indisponible'));
+    status(t('geo_err', { msg: e.message || 'unavailable' }));
   }
 };
 
@@ -1492,8 +1497,8 @@ function updatePinUI(){
   btn.classList.toggle('on', screenPinned);
   btn.innerHTML = SVG_PIN;
   const label = screenPinned
-    ? `Écran ${view === 'radar' ? 'radar' : 'LCD'} figé (cliquer pour déverrouiller)`
-    : `Figer l'affichage sur l'écran ${view === 'radar' ? 'radar' : 'LCD'}`;
+    ? t('pin_unfreeze', { view: view === 'radar' ? 'radar' : 'LCD' })
+    : t('pin_freeze', { view: view === 'radar' ? 'radar' : 'LCD' });
   btn.title = label;
   btn.setAttribute('aria-label', label);
   schedulePinDim();
@@ -1530,7 +1535,7 @@ function updateOrientUI(){
   btn.hidden = (view !== 'radar');
   btn.classList.toggle('on', compassMode);
   btn.innerHTML = compassMode ? SVG_NORTH : SVG_COMPASS;
-  btn.title = compassMode ? 'Revenir au Nord en haut' : "Activer l'orientation boussole";
+  btn.title = compassMode ? t('orient_north') : t('orient_compass');
   btn.setAttribute('aria-label', btn.title);
 }
 updateOrientUI();
@@ -1557,9 +1562,9 @@ async function toggleCompassMode(){
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
       try {
         const perm = await DeviceOrientationEvent.requestPermission();
-        if (perm !== 'granted') status('Autorisation boussole refusée dans Safari');
+        if (perm !== 'granted') status(t('compass_denied'));
       } catch(e){
-        status('Boussole indisponible : ' + e.message);
+        status(t('compass_unavail', { msg: e.message }));
       }
     }
     if ('ondeviceorientationabsolute' in window){
@@ -1747,7 +1752,7 @@ function drawMap(c, cx, cy, R){
   c.restore();
 }
 
-function drawRadar(t){
+function drawRadar(frameTime){
   const c = rctx, d = window.devicePixelRatio || 1, W = rcv.width, H = rcv.height;
   if (!W || !H) return;
   const safe = getSafeInsets();
@@ -1778,7 +1783,7 @@ function drawRadar(t){
   if (cfg.showMap) drawMap(c, cx, cy, R);
 
   if (c.createConicGradient){
-    const a = (t/4500 % 1) * 6.2832, cg = c.createConicGradient(a, cx, cy);
+    const a = (frameTime/4500 % 1) * 6.2832, cg = c.createConicGradient(a, cx, cy);
     cg.addColorStop(0, `rgba(${GL},0)`); cg.addColorStop(.88, `rgba(${GL},0)`); cg.addColorStop(1, `rgba(${GL},.38)`);
     c.fillStyle = cg; c.beginPath(); c.arc(cx,cy,R,0,6.2832); c.fill();
   }
@@ -1819,7 +1824,7 @@ function drawRadar(t){
       c.textAlign = 'center';
       c.textBaseline = 'top';
       const rLbl = cfg.notifRadius >= 10 ? Math.round(cfg.notifRadius) : cfg.notifRadius;
-      c.fillText(`Alerte ${rLbl} km`, homeX, homeY + rAlertPx + 4*d);
+      c.fillText(t('radar_alert_zone', { r: rLbl }), homeX, homeY + rAlertPx + 4*d);
       c.textBaseline = 'middle';
     }
     c.restore();
@@ -1917,7 +1922,7 @@ function drawRadar(t){
       const isGlowSat = !!satGlow;
       const isSatPicked = pickedSat && Date.now() < pickedUntil && sat.id === pickedSat;
       if (isGlowSat){
-        const pulse = 0.55 + 0.45 * Math.sin(t / 110);
+        const pulse = 0.55 + 0.45 * Math.sin(frameTime / 110);
         c.save();
         c.fillStyle = `rgba(255, 59, 48, ${(0.22 * pulse).toFixed(2)})`;
         c.beginPath(); c.arc(spx, spy, s * (2.6 + 0.5 * pulse), 0, 6.2832); c.fill();
@@ -1944,8 +1949,8 @@ function drawRadar(t){
       c.font = mono(fs * 0.72);
       c.fillStyle = '#38bdf8';
       const subTxt = (cfg.satMode === 'sky' || cfg.satMode === 'night')
-        ? `${Math.round(sat.altKm)} km · Élév. ${Math.round(sat.elevDeg)}°`
-        : `${Math.round(sat.altKm)} km · ${sat.distKm.toFixed(1)} km`;
+        ? t('sat_sub_sky', { alt: Math.round(sat.altKm), elev: Math.round(sat.elevDeg) })
+        : t('sat_sub_ground', { alt: Math.round(sat.altKm), dist: sat.distKm.toFixed(1) });
       c.fillText(subTxt, lx, ly + fs * 0.9);
       c.shadowBlur = 0;
       satHits.push({ id: sat.id, x: spx, y: spy, r: Math.max(30*d, s*2.5), lx, ly: ly - fs*0.6, lw, lh: fs*2.0 });
@@ -1988,7 +1993,7 @@ function drawRadar(t){
     const inAlert = inOrangeState || isPicked;
 
     if (isGlowRed || isOrangeGlow){
-      const pulse = 0.55 + 0.45 * Math.sin(t / 110);
+      const pulse = 0.55 + 0.45 * Math.sin(frameTime / 110);
       const rgb = isOrangeGlow ? '255, 149, 0' : '255, 59, 48';
       const hexCol = isOrangeGlow ? '#ff9500' : '#ff3b30';
       c.save();
@@ -2031,17 +2036,19 @@ function drawRadar(t){
   const hudY = (isLandscape ? Math.max(10, safe.top + 8) : Math.max(16, safe.top + topInsetExtra)) * d;
   const hudFont = Math.max(11*d, R*0.028);
   c.font = mono(hudFont); c.fillStyle = `rgba(${GL},.85)`; c.textAlign = 'left'; c.textBaseline = 'top';
-  const acWord = planes.length > 1 ? 'aircrafts' : 'aircraft';
-  const hud = cfg.notifEnabled ? `${planes.length} ${acWord} · ${cfg.radius} km · alerte ≤ ${cfg.notifRadius} km` : `${planes.length} ${acWord} · ${cfg.radius} km`;
+  const acWord = planes.length > 1 ? t('hud_aircraft_many') : t('hud_aircraft_one');
+  const hud = cfg.notifEnabled
+    ? t('hud_radar_alert', { n: planes.length, ac: acWord, rad: cfg.radius, alert: cfg.notifRadius })
+    : t('hud_radar', { n: planes.length, ac: acWord, rad: cfg.radius });
   c.fillText(hud, hudX, hudY);
 
   if (cfg.satMode !== 'off'){
     c.fillStyle = visibleSats.length ? 'rgba(56, 189, 248, 0.9)' : 'rgba(56, 189, 248, 0.45)';
     const satHud = cfg.satMode === 'night'
-      ? (isNightAtObserver(new Date(now)) ? `Satellites : ${visibleSats.length} visible(s) (nuit · élév. ≥ 15°)` : 'Satellites : masqués (jour)')
+      ? (isNightAtObserver(new Date(now)) ? t('hud_sat_night_on', { n: visibleSats.length }) : t('hud_sat_night_off'))
       : cfg.satMode === 'sky'
-        ? `Satellites : ${visibleSats.length} visible(s) (élév. ≥ 15°)`
-        : `Satellites : ${visibleSats.length} (trace au sol ≤ ${cfg.radius} km)`;
+        ? t('hud_sat_sky', { n: visibleSats.length })
+        : t('hud_sat_ground', { n: visibleSats.length, rad: cfg.radius });
     c.fillText(satHud, hudX, hudY + hudFont * 1.35);
   }
 
@@ -2264,19 +2271,19 @@ function sendLocalZenithAlert(p, etaSec){
   const cs = (p.flight || p.hex || 'Vol').trim();
   const alt = typeof p.alt_baro === 'number' ? `FL${Math.round(p.alt_baro/100)}` : '';
   const rt = routeCache[cs]?.text ? ` (${routeCache[cs].text})` : '';
-  const body = `${cs}${rt} ${alt} entre dans la zone (${cfg.notifRadius} km) dans ~${Math.max(1, Math.round(etaSec))}s`;
+  const body = t('notif_zenith_body', { cs, rt, alt, rad: cfg.notifRadius, sec: Math.max(1, Math.round(etaSec)) });
 
   if (IS_NATIVE_IOS && window.Capacitor?.Plugins?.LocalNotifications){
     const LN = window.Capacitor.Plugins.LocalNotifications;
     LN.checkPermissions().then(perm => perm.display === 'granted' ? perm : LN.requestPermissions())
       .then(perm => {
         if (perm.display === 'granted'){
-          LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 1e6), title: 'Alerte Zénith', body, extra: { hex: p.hex, view: 'radar' } }] });
+          LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 1e6), title: t('notif_zenith_title'), body, extra: { hex: p.hex, view: 'radar' } }] });
         }
       }).catch(()=>{});
   } else if ('Notification' in window){
-    if (Notification.permission === 'granted') new Notification('Alerte Zénith', { body });
-    else if (Notification.permission === 'default') Notification.requestPermission().then(perm => { if (perm === 'granted') new Notification('Alerte Zénith', { body }); });
+    if (Notification.permission === 'granted') new Notification(t('notif_zenith_title'), { body });
+    else if (Notification.permission === 'default') Notification.requestPermission().then(perm => { if (perm === 'granted') new Notification(t('notif_zenith_title'), { body }); });
   }
 }
 
@@ -2287,18 +2294,18 @@ function sendLocalSatelliteAlert(sat, etaSec){
   if ((preNotifiedUntil.get(alertKey) || 0) > now) return;
   preNotifiedUntil.set(alertKey, now + 120000);
 
-  const body = `${sat.name} entre dans la zone (${cfg.notifRadius} km) dans ~${Math.max(1, Math.round(etaSec))}s`;
+  const body = t('notif_sat_body', { name: sat.name, rad: cfg.notifRadius, sec: Math.max(1, Math.round(etaSec)) });
   if (IS_NATIVE_IOS && window.Capacitor?.Plugins?.LocalNotifications){
     const LN = window.Capacitor.Plugins.LocalNotifications;
     LN.checkPermissions().then(perm => perm.display === 'granted' ? perm : LN.requestPermissions())
       .then(perm => {
         if (perm.display === 'granted'){
-          LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 1e6), title: 'Alerte Satellite', body, extra: { satId: sat.id, view: 'radar' } }] });
+          LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 1e6), title: t('notif_sat_title'), body, extra: { satId: sat.id, view: 'radar' } }] });
         }
       }).catch(()=>{});
   } else if ('Notification' in window){
-    if (Notification.permission === 'granted') new Notification('Alerte Satellite', { body });
-    else if (Notification.permission === 'default') Notification.requestPermission().then(perm => { if (perm === 'granted') new Notification('Alerte Satellite', { body }); });
+    if (Notification.permission === 'granted') new Notification(t('notif_sat_title'), { body });
+    else if (Notification.permission === 'default') Notification.requestPermission().then(perm => { if (perm === 'granted') new Notification(t('notif_sat_title'), { body }); });
   }
 }
 
@@ -2576,18 +2583,33 @@ function checkAlertEntries(){
 setInterval(checkAlertEntries, 1500);
 
 /* ============ Suivi GPS en arrière-plan pour les alertes zénith ============ */
-let bgWatcherId = null;
-let lastBgLat = 0, lastBgLon = 0, lastBgSyncAt = 0;
+let bgWatcherId = null, webWatcherId = null;
+let lastBgLat = 0, lastBgLon = 0, lastBgSyncAt = 0, lastBgAttemptAt = 0;
+let gpsPermissionLost = false;
+
+function applyLiveGpsPosition(lat, lon){
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180){
+    console.warn('Ignoring invalid GPS coordinates.');
+    return false;
+  }
+  const movedKm = km(cfg.lat, cfg.lon, lat, lon);
+  cfg.lat = lat;
+  cfg.lon = lon;
+  if (movedKm >= 0.1){
+    resetPan();
+    if (document.visibilityState === 'visible') scheduleRadarFetch(0);
+  }
+  return true;
+}
 
 async function pushBgNotifLocation(lat, lon){
-  const movedKm = km(lastBgLat, lastBgLon, lat, lon);
-  // Met à jour le serveur tous les 1.5 km (et max 1 fois toutes les 45 s)
-  if (movedKm < 1.5 && Date.now() - lastBgSyncAt < 300000) return;
-  if (Date.now() - lastBgSyncAt < 45000) return;
-
-  lastBgLat = lat;
-  lastBgLon = lon;
-  lastBgSyncAt = Date.now();
+  if (!applyLiveGpsPosition(lat, lon)) return;
+  const now = Date.now();
+  const movedKm = lastBgSyncAt ? km(lastBgLat, lastBgLon, lat, lon) : Infinity;
+  // Follow travel at useful resolution without sending every small GPS fluctuation.
+  if (lastBgAttemptAt && now - lastBgAttemptAt < 45000) return;
+  if (lastBgSyncAt && movedKm < 0.5 && now - lastBgSyncAt < 300000) return;
+  lastBgAttemptAt = now;
 
   try {
     await syncNotif({
@@ -2595,7 +2617,7 @@ async function pushBgNotifLocation(lat, lon){
       enabled: true,
       lat: +lat.toFixed(5),
       lon: +lon.toFixed(5),
-      city: 'Position GPS',
+      city: t('gps_position'),
       radius: cfg.notifRadius || 5,
       start: cfg.notifStart || '09:00',
       end: cfg.notifEnd || '00:00',
@@ -2603,7 +2625,39 @@ async function pushBgNotifLocation(lat, lon){
       tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris',
       appUrl: location.href.split('?')[0]
     });
-  } catch(e){}
+    lastBgLat = lat;
+    lastBgLon = lon;
+    lastBgSyncAt = Date.now();
+    gpsPermissionLost = false;
+  } catch(e){
+    if (document.visibilityState === 'visible') status(t('bg_gps_update_err', { msg: e.message }));
+  }
+}
+
+function disableRemoteGpsAlerts(){
+  const topic = cleanTopic(cfg.ntfyTopic);
+  lastBgSyncAt = 0;
+  lastBgAttemptAt = 0;
+  if (topic.length >= 4){
+    syncNotif({ topic, enabled: false }).catch(e => {
+      if (document.visibilityState === 'visible') status(t('bg_gps_disable_err', { msg: e.message }));
+    });
+  }
+}
+
+function handleGpsLocationError(error, isWeb = false){
+  const denied = isWeb ? error.code === 1 : error.code === 'NOT_AUTHORIZED';
+  if (denied){
+    status(isWeb
+      ? t('bg_gps_denied_web')
+      : t('bg_gps_denied_ios'));
+    if (!gpsPermissionLost){
+      gpsPermissionLost = true;
+      disableRemoteGpsAlerts();
+    }
+    return;
+  }
+  status(t(isWeb ? 'bg_gps_err_web' : 'bg_gps_err_ios', { msg: error.message || error }));
 }
 
 async function syncBgNotifTracking(){
@@ -2612,38 +2666,98 @@ async function syncBgNotifTracking(){
 
   // Arrêt si désactivé ou repassé en mode "endroit sélectionné"
   if (!shouldTrack){
+    gpsPermissionLost = false;
     if (bgWatcherId && BgGeo){
-      await BgGeo.removeWatcher({ id: bgWatcherId }).catch(()=>{});
-      bgWatcherId = null;
+      try {
+        await BgGeo.removeWatcher({ id: bgWatcherId });
+        bgWatcherId = null;
+      } catch(e){
+        status(t('bg_gps_stop_err', { msg: e.message || e }));
+      }
+    }
+    if (webWatcherId !== null && navigator.geolocation){
+      navigator.geolocation.clearWatch(webWatcherId);
+      webWatcherId = null;
     }
     return;
   }
 
-  if (!IS_NATIVE_IOS || !BgGeo || bgWatcherId) return;
+  if (IS_NATIVE_IOS){
+    if (!BgGeo){
+      status(t('bg_gps_unavail'));
+      return;
+    }
+    if (bgWatcherId) return;
+    const stopDeniedWatcher = () => {
+      if (!bgWatcherId) return;
+      const deniedWatcherId = bgWatcherId;
+      bgWatcherId = null;
+      BgGeo.removeWatcher({ id: deniedWatcherId }).catch(e => {
+        bgWatcherId = deniedWatcherId;
+        status(t('bg_gps_stop_err', { msg: e.message || e }));
+      });
+    };
 
-  try {
-    bgWatcherId = await BgGeo.addWatcher(
-      {
-        backgroundMessage: 'Suivi GPS actif pour les alertes d’avions au zénith.',
-        backgroundTitle: 'Flight Display',
-        requestPermissions: true,
-        stale: false,
-        distanceFilter: 1000 // Réveille l'app tous les 1000 mètres parcourus
-      },
-      (location, error) => {
-        if (error){
-          if (error.code === 'NOT_AUTHORIZED'){
-            status('Autorisez la position "Toujours" dans Réglages > Flight Display');
+    try {
+      lastBgSyncAt = 0;
+      lastBgAttemptAt = 0;
+      bgWatcherId = await BgGeo.addWatcher(
+        {
+          backgroundMessage: t('bg_gps_msg'),
+          backgroundTitle: 'Flight Display',
+          requestPermissions: true,
+          stale: false,
+          distanceFilter: 250
+        },
+        (location, error) => {
+          if (error){
+            handleGpsLocationError(error);
+            if (error.code === 'NOT_AUTHORIZED') stopDeniedWatcher();
+            return;
           }
-          return;
+          if (location) pushBgNotifLocation(location.latitude, location.longitude);
         }
-        if (location){
-          pushBgNotifLocation(location.latitude, location.longitude);
-        }
-      }
-    );
-  } catch(e){}
+      );
+      if (gpsPermissionLost) stopDeniedWatcher();
+    } catch(e){
+      if (e.code === 'NOT_AUTHORIZED') handleGpsLocationError(e);
+      else status(t('bg_gps_start_err', { msg: e.message || e }));
+    }
+    return;
+  }
+
+  if (!navigator.geolocation){
+    status(t('geo_browser_unavail'));
+    return;
+  }
+  if (webWatcherId !== null) return;
+  lastBgSyncAt = 0;
+  lastBgAttemptAt = 0;
+  webWatcherId = navigator.geolocation.watchPosition(
+    position => pushBgNotifLocation(position.coords.latitude, position.coords.longitude),
+    error => handleGpsLocationError(error, true),
+    { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 }
+  );
 }
+
+function disableWebGpsAlertsOnPageExit(){
+  if (IS_NATIVE_IOS || !cfg.notifEnabled || cfg.notifLocMode !== 'gps') return;
+  const topic = cleanTopic(cfg.ntfyTopic);
+  if (topic.length < 4) return;
+  const url = `${RELAY_URL}/notify/sub`;
+  const body = JSON.stringify({ topic, enabled: false });
+  if (typeof navigator.sendBeacon !== 'function' || !navigator.sendBeacon(url, body)){
+    fetch(url, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body
+    }).catch(e => console.error('Could not disable web GPS alerts on page exit:', e));
+  }
+  lastBgSyncAt = 0;
+  lastBgAttemptAt = 0;
+}
+addEventListener('pagehide', disableWebGpsAlertsOnPageExit);
 
 /* ============ Démarrage & Synchronisation automatique ============ */
 const qp = new URLSearchParams(location.search);
@@ -2705,6 +2819,13 @@ document.addEventListener('visibilitychange', () => {
     keepAwake();
     syncNow(false);
     syncBgNotifTracking();
+    if (!IS_NATIVE_IOS && cfg.notifEnabled && cfg.notifLocMode === 'gps' && navigator.geolocation){
+      navigator.geolocation.getCurrentPosition(
+        position => pushBgNotifLocation(position.coords.latitude, position.coords.longitude),
+        error => handleGpsLocationError(error, true),
+        { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 }
+      );
+    }
   }
 });
 keepAwake();
