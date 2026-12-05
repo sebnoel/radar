@@ -134,13 +134,24 @@
 
     <!-- Onglet 1 : Position & suivi -->
     <div id="tab-pos" class="tab-panel">
-      <label><span data-i18n="city_label">Ville ou position GPS</span>
-        <div class="input-group">
-          <input id="city" type="text" placeholder="Tapez une ville…" data-i18n-placeholder="city_placeholder" autocomplete="off" spellcheck="false">
-          <button id="geo" type="button" title="Utiliser ma position GPS" aria-label="Utiliser ma position GPS" data-i18n-title="geo_title">📍</button>
-        </div>
+      <label><span data-i18n="loc_mode_label">Mode de localisation</span>
+        <select id="locMode">
+          <option value="gps-follow" data-i18n="loc_mode_gps_follow">Toujours suivre ma position GPS</option>
+          <option value="gps-once" data-i18n="loc_mode_gps_once">Utiliser ma position actuelle</option>
+          <option value="city" data-i18n="loc_mode_city">Choisir une ville</option>
+        </select>
       </label>
-      <div id="cityResults" hidden></div>
+      <p id="locGpsHelp" class="notif-help" hidden data-i18n="loc_gps_follow_help">Le radar suit votre position en permanence. Sur iOS, autorisez la localisation « Toujours » pour le suivi en arrière-plan. Sur le Web, le suivi fonctionne uniquement tant que cette page reste ouverte.</p>
+
+      <div id="locCityGroup">
+        <label><span data-i18n="city_label">Ville ou position GPS</span>
+          <div class="input-group">
+            <input id="city" type="text" placeholder="Tapez une ville…" data-i18n-placeholder="city_placeholder" autocomplete="off" spellcheck="false">
+            <button id="geo" type="button" title="Utiliser ma position GPS" aria-label="Utiliser ma position GPS" data-i18n-title="geo_title">📍</button>
+          </div>
+        </label>
+        <div id="cityResults" hidden></div>
+      </div>
 
       <div class="row">
         <label><span data-i18n="radius_label">Rayon (km)</span>
@@ -164,17 +175,10 @@
       </label>
 
       <div id="notifDetails" hidden>
-        <label><span data-i18n="notif_zone_label">Zone des alertes</span>
-          <select id="notifLocMode">
-            <option value="fixed" data-i18n="notif_mode_fixed">Notifications des vols à l'endroit sélectionné</option>
-            <option value="gps" data-i18n="notif_mode_gps">Suivre ma position GPS pendant mes déplacements</option>
-          </select>
-        </label>
-        <p class="notif-help" data-i18n="notif_help">En mode GPS, le radar suit votre position et l'application met à jour les alertes en arrière-plan sur iOS si vous autorisez la localisation « Toujours ». Votre position actuelle est transmise au relais pour repérer les avions passant près du zénith (cône de 15°). La visibilité réelle dépend notamment de la météo. Sur le Web, le suivi fonctionne uniquement tant que cette page reste ouverte.</p>
-
         <label><span data-i18n="notif_radius_label">Rayon de la zone d'alerte (km)</span>
           <input id="notifRadius" type="number" min="0.5" max="100" step="0.5" value="5">
         </label>
+        <p class="notif-help" data-i18n="notif_alert_center_help">La zone d'alerte est centrée sur la position définie dans l'onglet Position.</p>
 
         <div class="row">
           <label><span data-i18n="notif_start_label">Début (heure locale)</span>
@@ -519,8 +523,8 @@ addEventListener('resize', paint);
 /* ============ Données de vol ============ */
 const DEFAULTS = {
   radius:30, refresh:10, spotlightDuration:5, lat:48.8566, lon:2.3522,
-  follow:'', radarInfo1:'route', radarInfo2:'vrate', scaleDir:45, city:'Paris', showMap:true,
-  satMode:'sky',
+  follow:'', radarInfo1:'route', radarInfo2:'vrate', scaleDir:270, city:'Paris', showMap:true,
+  satMode:'sky', locMode:'city',
   notifEnabled:false, notifLocMode:'fixed', notifStart:'09:00', notifEnd:'00:00', notifRadius:5, ntfyTopic:'', updatedAt:0
 };
 let cfg = Object.assign({}, DEFAULTS);
@@ -543,8 +547,12 @@ function normalizeCfg(){
   }
   cfg.showMap = cfg.showMap !== false;
   if (!['sky', 'night', 'ground', 'off'].includes(cfg.satMode)) cfg.satMode = 'sky';
+  // Migrate old notifLocMode to locMode
+  if (!cfg.locMode && cfg.notifLocMode === 'gps') cfg.locMode = 'gps-follow';
+  if (!['gps-follow', 'gps-once', 'city'].includes(cfg.locMode)) cfg.locMode = 'city';
   cfg.notifEnabled = !!cfg.notifEnabled;
-  if (!['fixed', 'gps'].includes(cfg.notifLocMode)) cfg.notifLocMode = 'fixed';
+  // Derive notifLocMode from locMode for backward compat with relay
+  cfg.notifLocMode = cfg.locMode === 'gps-follow' ? 'gps' : 'fixed';
   if (!cfg.notifStart) cfg.notifStart = '09:00';
   if (!cfg.notifEnd) cfg.notifEnd = '00:00';
   cfg.notifRadius = Math.min(100, Math.max(0.5, +cfg.notifRadius || 5));
@@ -1162,6 +1170,14 @@ function setTab(name){
 }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 
+function updateLocModeUI(){
+  const mode = $('locMode').value;
+  $('locCityGroup').hidden = mode !== 'city';
+  $('geo').style.display = mode === 'city' ? '' : 'none';
+  $('locGpsHelp').hidden = mode !== 'gps-follow';
+}
+$('locMode').addEventListener('change', updateLocModeUI);
+
 function updateNotifUI(){
   $('notifDetails').hidden = !$('notifEnabled').checked;
 }
@@ -1215,9 +1231,10 @@ function fillSettingsForm(){
   $('spotlightDuration').value = String(cfg.spotlightDuration);
   $('scaleDir').value = String(cfg.scaleDir);
   $('satMode').value = cfg.satMode || 'sky';
+  $('locMode').value = cfg.locMode || 'city';
+  updateLocModeUI();
 
   $('notifEnabled').checked = !!cfg.notifEnabled;
-  $('notifLocMode').value = cfg.notifLocMode || 'fixed';
   $('notifStart').value = cfg.notifStart || '09:00';
   $('notifEnd').value = cfg.notifEnd || '00:00';
   $('notifRadius').value = cfg.notifRadius || 5;
@@ -1287,14 +1304,39 @@ function openSettings(){
 $('gear').onclick = openSettings;
 $('close').onclick = () => $('settings').classList.remove('open');
 $('save').onclick = async () => {
+  const locMode = $('locMode').value;
   let pos = selPos;
-  const txt = $('city').value.trim();
-  if (!pos){
-    if (txt && txt !== cfg.city){
-      try { status(t('city_searching')); const r = await geocode(txt); if (!r.length) return status(t('city_not_found')); pos = r[0]; }
-      catch(e){ return status(t('city_search_err', { msg: e.message })); }
-    } else pos = { label:cfg.city, lat:cfg.lat, lon:cfg.lon };
+
+  // GPS-once: acquire current position now
+  if (locMode === 'gps-once' || locMode === 'gps-follow') {
+    try {
+      status(t('geo_searching'));
+      const Geo = window.Capacitor?.Plugins?.Geolocation;
+      if (IS_NATIVE_IOS && Geo) {
+        let perm = await Geo.checkPermissions();
+        if (perm.location === 'prompt' || perm.location === 'prompt-with-rationale') perm = await Geo.requestPermissions();
+        if (perm.location !== 'granted') return status(t('geo_denied_ios'));
+        const gp = await Geo.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 });
+        pos = { label: t('my_position'), lat: +gp.coords.latitude.toFixed(4), lon: +gp.coords.longitude.toFixed(4) };
+      } else if (navigator.geolocation) {
+        pos = await new Promise((ok, fail) => navigator.geolocation.getCurrentPosition(
+          p => ok({ label: t('my_position'), lat: +p.coords.latitude.toFixed(4), lon: +p.coords.longitude.toFixed(4) }),
+          err => fail(new Error(err.code === 1 ? t('geo_denied_web') : err.code === 2 ? t('geo_unavail') : t('geo_timeout'))),
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+        ));
+      } else return status(t('geo_not_supported'));
+    } catch (e) { return status(e.message || t('geo_err', { msg: 'unavailable' })); }
+  } else {
+    // city mode
+    const txt = $('city').value.trim();
+    if (!pos) {
+      if (txt && txt !== cfg.city) {
+        try { status(t('city_searching')); const r = await geocode(txt); if (!r.length) return status(t('city_not_found')); pos = r[0]; }
+        catch(e){ return status(t('city_search_err', { msg: e.message })); }
+      } else pos = { label: cfg.city, lat: cfg.lat, lon: cfg.lon };
+    }
   }
+
   const newTopic = cleanTopic($('ntfyTopicInput').value) || cfg.ntfyTopic;
   cfg = {
     radius: Math.min(200, Math.max(1, +$('radius').value||DEFAULTS.radius)),
@@ -1307,8 +1349,8 @@ $('save').onclick = async () => {
     spotlightDuration: Number($('spotlightDuration').value),
     scaleDir: +$('scaleDir').value,
     satMode: $('satMode').value,
+    locMode,
     notifEnabled: $('notifEnabled').checked,
-    notifLocMode: $('notifLocMode').value,
     notifStart: $('notifStart').value || '09:00',
     notifEnd: $('notifEnd').value || '00:00',
     notifRadius: Math.min(100, Math.max(0.5, +$('notifRadius').value || 5)),
@@ -2614,7 +2656,7 @@ async function pushBgNotifLocation(lat, lon){
   try {
     await syncNotif({
       topic: cfg.ntfyTopic,
-      enabled: true,
+      enabled: !!cfg.notifEnabled,
       lat: +lat.toFixed(5),
       lon: +lon.toFixed(5),
       city: t('gps_position'),
@@ -2662,7 +2704,7 @@ function handleGpsLocationError(error, isWeb = false){
 
 async function syncBgNotifTracking(){
   const BgGeo = window.Capacitor?.Plugins?.BackgroundGeolocation;
-  const shouldTrack = cfg.notifEnabled && cfg.notifLocMode === 'gps';
+  const shouldTrack = cfg.locMode === 'gps-follow';
 
   // Arrêt si désactivé ou repassé en mode "endroit sélectionné"
   if (!shouldTrack){
@@ -2741,7 +2783,7 @@ async function syncBgNotifTracking(){
 }
 
 function disableWebGpsAlertsOnPageExit(){
-  if (IS_NATIVE_IOS || !cfg.notifEnabled || cfg.notifLocMode !== 'gps') return;
+  if (IS_NATIVE_IOS || cfg.locMode !== 'gps-follow') return;
   const topic = cleanTopic(cfg.ntfyTopic);
   if (topic.length < 4) return;
   const url = `${RELAY_URL}/notify/sub`;
@@ -2819,7 +2861,7 @@ document.addEventListener('visibilitychange', () => {
     keepAwake();
     syncNow(false);
     syncBgNotifTracking();
-    if (!IS_NATIVE_IOS && cfg.notifEnabled && cfg.notifLocMode === 'gps' && navigator.geolocation){
+    if (!IS_NATIVE_IOS && cfg.locMode === 'gps-follow' && navigator.geolocation){
       navigator.geolocation.getCurrentPosition(
         position => pushBgNotifLocation(position.coords.latitude, position.coords.longitude),
         error => handleGpsLocationError(error, true),
