@@ -143,7 +143,7 @@ const TRANSLATIONS = {
     loc_mode_gps_follow: "Always follow my GPS location",
     loc_mode_gps_once: "Use my current location",
     loc_mode_city: "Choose a city",
-    loc_gps_follow_help: "The radar continuously follows your location. On iOS, allow "Always" location access for background tracking. On the Web, tracking only works while this page stays open.",
+    loc_gps_follow_help: "The radar continuously follows your location. On iOS, allow \"Always\" location access for background tracking. On the Web, tracking only works while this page stays open.",
     city_label: "City or GPS location",
     city_placeholder: "Type a city…",
     geo_title: "Use my GPS location",
