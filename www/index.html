@@ -123,6 +123,10 @@
   #trackCard button.g { background:#123820; border:1px solid rgba(90,255,130,.45); color:#e8ffe0; }
   #trackCard button.g:hover { background:#194d2c; }
   #trackCard button.danger { background:rgba(180,35,35,.22); border:1px solid rgba(255,90,90,.4); color:#ffb4b4; font-size:13px; padding:9px; }
+  #trackCard [hidden] { display:none !important; }
+  .track-quick { display:flex; flex-wrap:wrap; gap:6px; }
+  .track-quick button { background:#182030; border:1px solid #2a354d; color:#b7ceff; font:500 12px ui-monospace,Menlo,Consolas,monospace; padding:5px 9px; border-radius:999px; }
+  .track-quick button:hover { background:#222d44; color:#fff; }
   .track-preview { background:#0a0c11; border:1px solid #263147; border-radius:10px; padding:12px; display:grid; gap:6px; }
   .track-preview .tp-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .track-preview .tp-cs { font:700 17px ui-monospace,Menlo,Consolas,monospace; color:#fff; }
@@ -167,6 +171,7 @@
       <input id="trackInput" type="text" placeholder="Ex. AF37LF ou AFR37LF" autocapitalize="characters" autocomplete="off" spellcheck="false">
       <button id="trackSearchBtn" type="button" class="p">Vérifier</button>
     </div>
+    <div id="trackQuickList" class="track-quick" hidden></div>
     <div id="trackMsg">Entrez un numéro de vol ou indicatif pour vérifier son statut en direct.</div>
     <div id="trackResult" class="track-preview" hidden>
       <div class="tp-head">
@@ -3028,10 +3033,15 @@ addEventListener('pagehide', disableWebGpsAlertsOnPageExit);
 /* ============ Recherche & Validation d'un vol ============ */
 async function lookupFlightForTracking(rawInput){
   const candidates = normalizeCallsignInput(rawInput);
-  if (!candidates.length) return null;
+  if (!candidates.length) return { flight: null, netErr: null };
+
+  let lastNetErr = null;
+  let anySuccess = false;
 
   for (const cs of candidates){
-    let ac = alertPlanes.find(a => (a.flight || '').trim().toUpperCase() === cs) || null;
+    let ac = alertPlanes.find(a => (a.flight || '').trim().toUpperCase() === cs)
+      || (followPlane && (followPlane.flight || '').trim().toUpperCase() === cs && (Date.now() - followLastSeen < 120000) ? followPlane : null);
+
     if (!ac){
       const urls = [
         `${RELAY_URL}/v2/callsign/${encodeURIComponent(cs)}`,
@@ -3040,19 +3050,25 @@ async function lookupFlightForTracking(rawInput){
       for (const u of urls){
         try {
           const j = await getJSON(u);
+          anySuccess = true;
           ac = (j.ac || j.aircraft || []).find(a => typeof a.lat === 'number' && typeof a.lon === 'number') || null;
           if (ac) break;
-        } catch(e){}
+        } catch(e){
+          lastNetErr = e.message || 'API error';
+        }
       }
+    } else {
+      anySuccess = true;
     }
+
     if (ac){
       const canonical = (ac.flight || cs).trim().toUpperCase();
       ac._d = km(cfg.lat, cfg.lon, ac.lat, ac.lon);
       await fetchRoute(ac);
-      return { callsign: canonical, aircraft: ac };
+      return { flight: { callsign: canonical, aircraft: ac }, netErr: null };
     }
   }
-  return null;
+  return { flight: null, netErr: anySuccess ? null : lastNetErr };
 }
 
 function openTrackModal(){
@@ -3071,6 +3087,24 @@ function openTrackModal(){
   $('trackMsg').textContent = isFr
     ? 'Entrez un numéro de vol pour vérifier sa position en direct.'
     : 'Enter a flight number to verify its live transponder status.';
+
+  // Proposer jusqu'à 5 vols actuellement détectés sur le radar pour sélection rapide
+  const qBox = $('trackQuickList');
+  qBox.textContent = '';
+  const nearby = planes.map(p => (p.flight || '').trim().toUpperCase()).filter(Boolean).slice(0, 5);
+  if (nearby.length){
+    nearby.forEach(cs => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = cs;
+      b.onclick = () => { $('trackInput').value = cs; runTrackValidation(); };
+      qBox.appendChild(b);
+    });
+    qBox.hidden = false;
+  } else {
+    qBox.hidden = true;
+  }
+
   $('trackModal').classList.add('open');
   setTimeout(() => $('trackInput').focus(), 60);
   if (cfg.follow) runTrackValidation();
@@ -3092,13 +3126,19 @@ async function runTrackValidation(){
   $('trackMsg').textContent = isFr ? 'Recherche du transpondeur en direct…' : 'Searching live transponder…';
 
   try {
-    const found = await lookupFlightForTracking(raw);
+    const { flight: found, netErr } = await lookupFlightForTracking(raw);
     if (!found){
       validatedFlight = null;
       $('trackMsg').classList.add('err');
-      $('trackMsg').textContent = isFr
-        ? `Aucun vol actif trouvé pour « ${raw.toUpperCase()} » (pas encore décollé ou hors couverture ADS-B).`
-        : `No active aircraft found for "${raw.toUpperCase()}" (not airborne yet or outside ADS-B coverage).`;
+      if (netErr){
+        $('trackMsg').textContent = isFr
+          ? `Erreur réseau lors de la recherche (${netErr}). Réessayez dans quelques secondes.`
+          : `Network error while searching (${netErr}). Please try again.`;
+      } else {
+        $('trackMsg').textContent = isFr
+          ? `Aucun vol actif trouvé pour « ${raw.toUpperCase()} » (atterri, pas encore décollé ou hors couverture ADS-B).`
+          : `No active aircraft found for "${raw.toUpperCase()}" (landed, not airborne yet, or outside ADS-B coverage).`;
+      }
       return;
     }
 
