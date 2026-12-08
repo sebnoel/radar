@@ -102,6 +102,34 @@
   details.pc-help b { color:#cfd6e6; }
 
   #status { font-size:12px; color:#7d879c; min-height:1.2em; text-align:center; }
+
+  /* Quick Flight Tracker HUD & Sheet */
+  #trackBtn { position:fixed; top:max(14px, calc(var(--sat) + 8px)); left:max(12px, calc(var(--sal) + 8px)); z-index:5; background:rgba(18,22,32,.65); border:1px solid rgba(255,255,255,.18); border-radius:999px; color:#e8ecf5; opacity:.6; height:36px; padding:0 12px; display:flex; align-items:center; gap:6px; font:500 13px system-ui,sans-serif; cursor:pointer; transition:opacity .15s, background .15s, border-color .15s; }
+  html.web-browser #trackBtn { top:max(46px, calc(var(--sat) + 38px)); }
+  @media (orientation: landscape) { #trackBtn { top:max(10px, calc(var(--sat) + 6px)); } }
+  #trackBtn:hover, #trackBtn:focus-visible { opacity:1; background:rgba(28,36,52,.92); border-color:rgba(255,255,255,.45); }
+  #trackBtn.active { opacity:.95; color:#ffdf78; background:rgba(56,42,12,.88); border-color:rgba(255,190,60,.75); }
+
+  #trackModal { position:fixed; inset:0; z-index:11; background:rgba(0,0,0,.88); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; font-family:system-ui,sans-serif; padding:max(12px, var(--sat)) 12px max(12px, var(--sab)); }
+  #trackModal.open { display:flex; }
+  #trackCard { background:#12151c; color:#e8ecf5; padding:20px; border-radius:14px; width:min(92vw,390px); display:grid; gap:14px; border:1px solid #222736; box-shadow:0 14px 40px rgba(0,0,0,.75); }
+  #trackCard input { width:100%; background:#0a0c11; border:1px solid #2a3040; color:#fff; border-radius:8px; padding:11px; font-size:16px; text-transform:uppercase; }
+  #trackCard button { border:0; border-radius:8px; padding:11px 12px; font-size:14px; font-weight:500; cursor:pointer; background:#2a3040; color:#fff; }
+  #trackCard button.p { background:#1c4fd6; }
+  #trackCard button.p:hover { background:#255be6; }
+  #trackCard button.g { background:#123820; border:1px solid rgba(90,255,130,.45); color:#e8ffe0; }
+  #trackCard button.g:hover { background:#194d2c; }
+  #trackCard button.danger { background:rgba(180,35,35,.22); border:1px solid rgba(255,90,90,.4); color:#ffb4b4; font-size:13px; padding:9px; }
+  .track-preview { background:#0a0c11; border:1px solid #263147; border-radius:10px; padding:12px; display:grid; gap:6px; }
+  .track-preview .tp-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .track-preview .tp-cs { font:700 17px ui-monospace,Menlo,Consolas,monospace; color:#fff; }
+  .track-preview .tp-badge { font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px; background:rgba(53,224,107,.16); color:#5aff82; border:1px solid rgba(53,224,107,.35); }
+  .track-preview .tp-badge.ground { background:rgba(255,190,60,.16); color:#ffdf78; border-color:rgba(255,190,60,.35); }
+  .track-preview .tp-sub { font-size:13px; color:#a9b2c7; }
+  .track-preview .tp-meta { font:12px ui-monospace,Menlo,Consolas,monospace; color:#8fa4c4; }
+  .track-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px; }
+  #trackMsg { font-size:13px; color:#9aa6bf; min-height:1.2em; }
+  #trackMsg.err { color:#ff8a8a; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
 <script src="i18n.js"></script>
@@ -117,7 +145,40 @@
 <button id="recenter" type="button" hidden data-i18n="recenter">Recentrer</button>
 <button id="pinBtn" type="button" aria-label="Figer l'écran actuel" title="Figer l'écran actuel"></button>
 <button id="orientBtn" type="button" hidden aria-label="Activer l'orientation boussole" title="Activer l'orientation boussole"></button>
+<button id="trackBtn" type="button" aria-label="Suivre un vol" title="Suivre un vol">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/>
+  </svg>
+  <span id="trackBtnLabel">Vol</span>
+</button>
 <button id="gear" aria-label="Paramètres" data-i18n-title="settings">⚙</button>
+
+<div id="trackModal">
+  <div id="trackCard">
+    <div class="modal-head">
+      <h2 id="trackTitle">Suivre un vol</h2>
+      <button id="trackClose" type="button" class="icon-close" aria-label="Fermer">✕</button>
+    </div>
+    <div class="input-group">
+      <input id="trackInput" type="text" placeholder="Ex. AF37LF ou AFR37LF" autocapitalize="characters" autocomplete="off" spellcheck="false">
+      <button id="trackSearchBtn" type="button" class="p">Vérifier</button>
+    </div>
+    <div id="trackMsg">Entrez un numéro de vol ou indicatif pour vérifier son statut en direct.</div>
+    <div id="trackResult" class="track-preview" hidden>
+      <div class="tp-head">
+        <span class="tp-cs" id="tpCallsign">---</span>
+        <span class="tp-badge" id="tpStatus">En vol</span>
+      </div>
+      <div class="tp-sub" id="tpAirlineRoute">---</div>
+      <div class="tp-meta" id="tpTelemetry">---</div>
+      <div class="track-actions">
+        <button id="chooseRadarBtn" type="button" class="g">Centrer le radar</button>
+        <button id="chooseLedBtn" type="button" class="p">Afficher sur LED</button>
+      </div>
+    </div>
+    <button id="stopTrackBtn" type="button" class="danger" hidden>Arrêter le suivi</button>
+  </div>
+</div>
 
 <div id="settings">
   <div id="card">
@@ -583,6 +644,7 @@ function updateRecenterBtn(){
   $('recenter').hidden = !(view === 'radar' && panned);
 }
 function resetPan(){
+  followRadarLock = false;
   panAnim = null;
   panLat = 0;
   panLon = 0;
@@ -754,6 +816,13 @@ async function fetchFollow(){
     if (!onGround) followSeenAir = true;
     if (followSeenAir && onGround) { landed(); return; }
     fetchRoute(ac);
+    if (followRadarLock && view === 'radar' && !isDragging && !isPinching){
+      panLat = Math.max(-85, Math.min(85, ac.lat)) - cfg.lat;
+      panLon = ac.lon - cfg.lon;
+      while (panLon > 180) panLon -= 360;
+      while (panLon < -180) panLon += 360;
+      updateRecenterBtn();
+    }
   } else {
     followPlane = null; followAirborne = false;
     const gone = Date.now() - followLastSeen;
@@ -761,16 +830,75 @@ async function fetchFollow(){
   }
 }
 
+let followRadarLock = false;
+let validatedFlight = null;
+const IATA_TO_ICAO = Object.fromEntries(
+  Object.entries(BRAND).map(([icao, info]) => [info[1], icao])
+);
+
+function normalizeCallsignInput(raw){
+  const cleanCs = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!cleanCs) return [];
+  const candidates = [cleanCs];
+  // Convert 2-letter IATA prefix (e.g. AF37LF / BA112) to 3-letter ICAO (AFR37LF / BAW112)
+  const m = cleanCs.match(/^([A-Z0-9]{2})(\d+[A-Z0-9]*)$/);
+  if (m && IATA_TO_ICAO[m[1]]){
+    const icaoCs = IATA_TO_ICAO[m[1]] + m[2];
+    if (!candidates.includes(icaoCs)) candidates.unshift(icaoCs);
+  }
+  return candidates;
+}
+
+function centerRadarOnAircraft(ac, lockCamera = true){
+  if (!ac || typeof ac.lat !== 'number' || typeof ac.lon !== 'number') return;
+  followRadarLock = lockCamera;
+  panAnim = null;
+  panLat = Math.max(-85, Math.min(85, ac.lat)) - cfg.lat;
+  panLon = ac.lon - cfg.lon;
+  while (panLon > 180) panLon -= 360;
+  while (panLon < -180) panLon += 360;
+
+  // Ensure radar radius covers at least 45 km around the target so map & nearby context load cleanly
+  if (cfg.radius < 45){
+    cfg.radius = 45;
+    saveCfg();
+  }
+  updateRecenterBtn();
+  showRadar(15000, false, true);
+  scheduleRadarFetch(0);
+}
+
+function updateTrackHudButton(){
+  const btn = $('trackBtn');
+  const lbl = $('trackBtnLabel');
+  if (!btn || !lbl) return;
+  if (cfg.follow){
+    btn.classList.add('active');
+    lbl.textContent = cfg.follow;
+  } else {
+    btn.classList.remove('active');
+    lbl.textContent = LANG === 'fr' ? 'Vol' : 'Flight';
+  }
+}
+
 function updateButtons(){
+  updateTrackHudButton();
   $('dock').style.display = (cfg.follow && view === 'led') ? 'flex' : 'none';
   if (!cfg.follow) return;
-  $('bFollow').textContent = cfg.follow;
   const pin = pinned();
+  $('bFollow').textContent = pin ? (cfg.follow + ' · Radar ↗') : cfg.follow;
   $('bFollow').classList.toggle('on', pin);
   $('bNormal').classList.toggle('on', !pin);
 }
 $('bNormal').onclick = () => { followMode = 'normal'; render(); };
-$('bFollow').onclick = () => { followMode = 'follow'; render(); };
+$('bFollow').onclick = () => {
+  if (pinned() && followPlane){
+    centerRadarOnAircraft(followPlane, true);
+  } else {
+    followMode = 'follow';
+    render();
+  }
+};
 
 function showPlane(p){
   const cs = (p.flight||p.hex||'').trim();
@@ -1448,7 +1576,13 @@ function toggleFS(){
   else { (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el); }
 }
 let clickT = null;
-cvs.addEventListener('click', () => { clearTimeout(clickT); clickT = setTimeout(() => showRadar(10000, false, true), 280); });
+cvs.addEventListener('click', () => {
+  clearTimeout(clickT);
+  clickT = setTimeout(() => {
+    if (pinned() && followPlane) centerRadarOnAircraft(followPlane, true);
+    else showRadar(10000, false, true);
+  }, 280);
+});
 cvs.addEventListener('dblclick', () => { clearTimeout(clickT); toggleFS(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') hideRadar(false, true); });
 addEventListener('keydown', e => { if ((e.key==='f' || e.key==='F') && !/INPUT/.test(document.activeElement.tagName)) toggleFS(); });
@@ -2074,8 +2208,8 @@ function drawRadar(frameTime){
 
   c.shadowBlur = 0;
   const hudX = Math.max(14, safe.left + 12) * d;
-  const topInsetExtra = IS_NATIVE_IOS ? 10 : 42;
-  const hudY = (isLandscape ? Math.max(10, safe.top + 8) : Math.max(16, safe.top + topInsetExtra)) * d;
+  const topInsetExtra = IS_NATIVE_IOS ? 50 : 82;
+  const hudY = (isLandscape ? Math.max(48, safe.top + 44) : Math.max(54, safe.top + topInsetExtra)) * d;
   const hudFont = Math.max(11*d, R*0.028);
   c.font = mono(hudFont); c.fillStyle = `rgba(${GL},.85)`; c.textAlign = 'left'; c.textBaseline = 'top';
   const acWord = planes.length > 1 ? t('hud_aircraft_many') : t('hud_aircraft_one');
@@ -2121,6 +2255,7 @@ function applyRadarZoom(nextRadius, debounceMs = 300){
 }
 
 function panByPixels(dxPx, dyPx){
+  followRadarLock = false;
   panAnim = null;
   const d = window.devicePixelRatio || 1;
   const safe = getSafeInsets();
@@ -2436,7 +2571,11 @@ function advanceAutoBatch(expectedToken = spotlightToken){
 function enqueueAutoSpotlight(type, id, isZoneAlert = false){
   const now = Date.now();
   if (now < startupIgnoreUntil) return;
-  if (screenPinned || $('settings').classList.contains('open')) return;
+  if (screenPinned || $('settings').classList.contains('open') || $('trackModal').classList.contains('open')) return;
+  if (pinned() && view === 'led'){
+    registerRadarGlow(type, id, isZoneAlert, radarGlowPendingDeadline(now));
+    return;
+  }
   if (cfg.spotlightDuration === 0){
     registerRadarGlow(type, id, isZoneAlert, radarGlowPendingDeadline(now));
     return;
@@ -2800,6 +2939,157 @@ function disableWebGpsAlertsOnPageExit(){
   lastBgAttemptAt = 0;
 }
 addEventListener('pagehide', disableWebGpsAlertsOnPageExit);
+
+/* ============ Recherche & Validation d'un vol ============ */
+async function lookupFlightForTracking(rawInput){
+  const candidates = normalizeCallsignInput(rawInput);
+  if (!candidates.length) return null;
+
+  for (const cs of candidates){
+    let ac = alertPlanes.find(a => (a.flight || '').trim().toUpperCase() === cs) || null;
+    if (!ac){
+      const urls = [
+        `${RELAY_URL}/v2/callsign/${encodeURIComponent(cs)}`,
+        `https://api.airplanes.live/v2/callsign/${encodeURIComponent(cs)}`
+      ];
+      for (const u of urls){
+        try {
+          const j = await getJSON(u);
+          ac = (j.ac || j.aircraft || []).find(a => typeof a.lat === 'number' && typeof a.lon === 'number') || null;
+          if (ac) break;
+        } catch(e){}
+      }
+    }
+    if (ac){
+      const canonical = (ac.flight || cs).trim().toUpperCase();
+      ac._d = km(cfg.lat, cfg.lon, ac.lat, ac.lon);
+      await fetchRoute(ac);
+      return { callsign: canonical, aircraft: ac };
+    }
+  }
+  return null;
+}
+
+function openTrackModal(){
+  const isFr = LANG === 'fr';
+  $('trackTitle').textContent = isFr ? 'Suivre un vol' : 'Track a flight';
+  $('trackInput').placeholder = isFr ? 'Ex. AF37LF ou AFR37LF' : 'e.g. UA2186 or UAL2186';
+  $('trackSearchBtn').textContent = isFr ? 'Vérifier' : 'Verify';
+  $('chooseRadarBtn').textContent = isFr ? 'Centrer le radar' : 'Center Radar';
+  $('chooseLedBtn').textContent = isFr ? 'Afficher sur LED' : 'Show on LED';
+  $('stopTrackBtn').textContent = isFr ? 'Arrêter le suivi' : 'Stop tracking';
+
+  $('trackInput').value = cfg.follow || '';
+  $('stopTrackBtn').hidden = !cfg.follow;
+  $('trackResult').hidden = true;
+  $('trackMsg').classList.remove('err');
+  $('trackMsg').textContent = isFr
+    ? 'Entrez un numéro de vol pour vérifier sa position en direct.'
+    : 'Enter a flight number to verify its live transponder status.';
+  $('trackModal').classList.add('open');
+  setTimeout(() => $('trackInput').focus(), 60);
+  if (cfg.follow) runTrackValidation();
+}
+
+async function runTrackValidation(){
+  const isFr = LANG === 'fr';
+  const raw = $('trackInput').value.trim();
+  if (!raw){
+    $('trackResult').hidden = true;
+    $('trackMsg').classList.add('err');
+    $('trackMsg').textContent = isFr ? 'Veuillez saisir un numéro de vol.' : 'Please enter a flight number.';
+    return;
+  }
+
+  $('trackSearchBtn').disabled = true;
+  $('trackResult').hidden = true;
+  $('trackMsg').classList.remove('err');
+  $('trackMsg').textContent = isFr ? 'Recherche du transpondeur en direct…' : 'Searching live transponder…';
+
+  try {
+    const found = await lookupFlightForTracking(raw);
+    if (!found){
+      validatedFlight = null;
+      $('trackMsg').classList.add('err');
+      $('trackMsg').textContent = isFr
+        ? `Aucun vol actif trouvé pour « ${raw.toUpperCase()} » (pas encore décollé ou hors couverture ADS-B).`
+        : `No active aircraft found for "${raw.toUpperCase()}" (not airborne yet or outside ADS-B coverage).`;
+      return;
+    }
+
+    validatedFlight = found;
+    const ac = found.aircraft;
+    const cs = found.callsign;
+    const icao = /^[A-Z]{3}\d/.test(cs) ? cs.slice(0, 3) : '';
+    const airline = AIRLINES[icao] || ac.ownOp || (isFr ? 'Vol commercial' : 'Flight');
+    const rt = routeCache[cs]?.text ? ` · ${routeCache[cs].text.replace(' -> ', ' → ')}` : '';
+    const onGround = ac.alt_baro === 'ground' || (typeof ac.alt_baro === 'number' && ac.alt_baro < 100 && (ac.gs || 0) < 60);
+    const altTxt = typeof ac.alt_baro === 'number'
+      ? (ac.alt_baro >= 18000 ? 'FL' + Math.round(ac.alt_baro / 100) : Math.round(ac.alt_baro) + ' ft')
+      : (isFr ? 'Au sol' : 'Ground');
+    const distTxt = ac._d >= 100 ? Math.round(ac._d) + ' km' : ac._d.toFixed(1) + ' km';
+
+    $('tpCallsign').textContent = cs;
+    $('tpStatus').textContent = onGround ? (isFr ? 'Au sol' : 'On ground') : (isFr ? 'En vol' : 'Airborne');
+    $('tpStatus').classList.toggle('ground', onGround);
+    $('tpAirlineRoute').textContent = `${airline}${rt}`;
+    $('tpTelemetry').textContent = isFr
+      ? `Alt: ${altTxt} · Distance: ${distTxt} de vous`
+      : `Alt: ${altTxt} · Distance: ${distTxt} away`;
+
+    $('trackMsg').textContent = isFr ? 'Vol localisé. Choisissez le mode d’affichage :' : 'Flight verified. Choose how to follow it:';
+    $('trackResult').hidden = false;
+  } finally {
+    $('trackSearchBtn').disabled = false;
+  }
+}
+
+function commitTrackedFlight(destination){
+  if (!validatedFlight) return;
+  const { callsign, aircraft } = validatedFlight;
+  cfg.follow = callsign;
+  cfg.updatedAt = Date.now();
+  saveCfg();
+  pushFullConfig().catch(() => {});
+
+  resetFollow();
+  followPlane = aircraft;
+  followAirborne = true;
+  followSeenAir = true;
+  followLastSeen = Date.now();
+  followMode = 'follow';
+  cancelSpotlightByHuman();
+
+  $('trackModal').classList.remove('open');
+  updateTrackHudButton();
+
+  if (destination === 'radar'){
+    centerRadarOnAircraft(aircraft, true);
+  } else {
+    followRadarLock = false;
+    if (view === 'radar') hideRadar(false, true);
+    render();
+    tick();
+  }
+}
+
+$('trackBtn').onclick = e => { e.stopPropagation(); openTrackModal(); };
+$('trackClose').onclick = () => $('trackModal').classList.remove('open');
+$('trackSearchBtn').onclick = runTrackValidation;
+$('trackInput').addEventListener('keydown', e => { if (e.key === 'Enter') runTrackValidation(); });
+$('chooseRadarBtn').onclick = () => commitTrackedFlight('radar');
+$('chooseLedBtn').onclick = () => commitTrackedFlight('led');
+$('stopTrackBtn').onclick = () => {
+  cfg.follow = '';
+  cfg.updatedAt = Date.now();
+  saveCfg();
+  pushFullConfig().catch(() => {});
+  resetFollow();
+  resetPan();
+  $('trackModal').classList.remove('open');
+  updateTrackHudButton();
+  render();
+};
 
 /* ============ Démarrage & Synchronisation automatique ============ */
 const qp = new URLSearchParams(location.search);
