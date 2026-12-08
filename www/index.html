@@ -108,7 +108,8 @@
   html.web-browser #trackBtn { top:max(46px, calc(var(--sat) + 38px)); }
   @media (orientation: landscape) { #trackBtn { top:max(10px, calc(var(--sat) + 6px)); } }
   #trackBtn:hover, #trackBtn:focus-visible { opacity:1; background:rgba(28,36,52,.92); border-color:rgba(255,255,255,.45); }
-  #trackBtn.active { opacity:.95; color:#ffb4b4; background:rgba(68,16,20,.9); border-color:rgba(255,69,58,.75); padding-right:6px; }
+  #trackBtn.active { opacity:.95; color:#ffb4b4; background:rgba(68,16,20,.9); border-color:rgba(255,69,58,.75); padding-right:6px; transition:opacity .65s ease, background .15s, border-color .15s; }
+  #trackBtn.active.faded { opacity:0 !important; pointer-events:none; }
   #trackClearBtn { display:none; align-items:center; justify-content:center; width:22px; height:22px; margin-left:2px; border-radius:50%; background:rgba(255,255,255,.12); color:#fff; font-size:12px; line-height:1; }
   #trackBtn.active #trackClearBtn { display:inline-flex; }
   #trackClearBtn:hover { background:rgba(255,69,58,.65); }
@@ -933,40 +934,57 @@ function stopTrackingFlight(){
   resetFollow();
   resetPan();
   $('trackModal').classList.remove('open');
-  updateTrackHudButton();
+  updateTrackHudButton(true);
   render();
 }
 
-function updateTrackHudButton(){
+let trackHudFadeTimer = null;
+
+function isTrackHudFaded(){
+  const btn = $('trackBtn');
+  return !!(btn && btn.classList.contains('active') && btn.classList.contains('faded'));
+}
+
+function scheduleTrackHudFade(){
+  clearTimeout(trackHudFadeTimer);
+  const btn = $('trackBtn');
+  if (!btn) return;
+  if (!cfg.follow){
+    btn.classList.remove('faded');
+    return;
+  }
+  btn.classList.remove('faded');
+  trackHudFadeTimer = setTimeout(() => {
+    if (cfg.follow && !$('trackModal').classList.contains('open')){
+      btn.classList.add('faded');
+    }
+  }, 3000);
+}
+
+function updateTrackHudButton(keepVisible = true){
   const btn = $('trackBtn');
   const lbl = $('trackBtnLabel');
   if (!btn || !lbl) return;
   if (cfg.follow){
     btn.classList.add('active');
     lbl.textContent = cfg.follow;
+    if (keepVisible) scheduleTrackHudFade();
   } else {
-    btn.classList.remove('active');
+    clearTimeout(trackHudFadeTimer);
+    btn.classList.remove('active', 'faded');
     lbl.textContent = LANG === 'fr' ? 'Vol' : 'Flight';
   }
 }
 
 function updateButtons(){
-  updateTrackHudButton();
-  $('dock').style.display = (cfg.follow && view === 'led') ? 'flex' : 'none';
+  updateTrackHudButton(false);
+  // Masquer le dock du bas quand un suivi direct est actif pour éviter tout chevauchement avec le texte LED
+  $('dock').style.display = (cfg.follow && followMode !== 'follow' && view === 'led') ? 'flex' : 'none';
   if (!cfg.follow) return;
   const pin = pinned();
   $('bFollow').textContent = pin ? (cfg.follow + ' · Radar ↗') : cfg.follow;
   $('bFollow').classList.toggle('on', pin);
   $('bNormal').classList.toggle('on', !pin);
-}
-$('bNormal').onclick = () => { followMode = 'normal'; render(); };
-$('bFollow').onclick = () => {
-  if (pinned() && followPlane){
-    centerRadarOnAircraft(followPlane, true);
-  } else {
-    followMode = 'follow';
-    render();
-  }
 };
 
 function showPlane(p){
@@ -1673,8 +1691,15 @@ let clickT = null;
 cvs.addEventListener('click', () => {
   clearTimeout(clickT);
   clickT = setTimeout(() => {
-    if (pinned() && followPlane) centerRadarOnAircraft(followPlane, true);
-    else showRadar(10000, false, true);
+    if (pinned() && followPlane){
+      if (isTrackHudFaded()){
+        scheduleTrackHudFade();
+      } else {
+        centerRadarOnAircraft(followPlane);
+      }
+    } else {
+      showRadar(10000, false, true);
+    }
   }, 280);
 });
 cvs.addEventListener('dblclick', () => { clearTimeout(clickT); toggleFS(); });
@@ -2402,6 +2427,7 @@ function touchDist(touches){
 
 // Mobile : pincement (zoom) + glissement simultané à 2 doigts (déplacement)
 rcv.addEventListener('touchstart', e => {
+  if (cfg.follow) scheduleTrackHudFade();
   if (e.touches.length === 1){
     isDragging = true;
     dragMoved = false;
@@ -2464,6 +2490,7 @@ rcv.addEventListener('touchend', e => {
 
 // PC : cliquer-glisser (avec ou sans Shift) pour déplacer la carte
 rcv.addEventListener('mousedown', e => {
+  if (cfg.follow) scheduleTrackHudFade();
   if (e.button !== 0) return;
   isDragging = true;
   dragMoved = false;
@@ -3331,6 +3358,7 @@ document.addEventListener('visibilitychange', () => {
 });
 keepAwake();
 syncBgNotifTracking();
+if (cfg.follow) updateTrackHudButton(true);
 </script>
 </body>
 </html>
