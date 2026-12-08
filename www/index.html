@@ -879,8 +879,8 @@ function positionRadarAheadOfAircraft(ac){
   panLon = targetLon - cfg.lon;
   while (panLon > 180) panLon -= 360;
   while (panLon < -180) panLon += 360;
-  updateRecenterBtn();
   scheduleRadarFetch(0);
+  updateRecenterBtn();
 }
 
 function centerRadarOnAircraft(ac){
@@ -896,8 +896,8 @@ function centerRadarOnAircraft(ac){
     cfg.radius = 45;
     saveCfg();
   }
-  updateRecenterBtn();
   showRadar(15000, false, true);
+  updateRecenterBtn();
   scheduleRadarFetch(0);
 }
 
@@ -2298,6 +2298,8 @@ function drawRadar(frameTime){
     c.textAlign = 'left';
   }
   c.textBaseline = 'alphabetic';
+  const panned = Math.abs(panLat) > 1e-4 || Math.abs(panLon) > 1e-4;
+  if ($('recenter').hidden === panned) $('recenter').hidden = !panned;
 }
 
 /* ============ Zoom & Panoramique radar (2 doigts mobile + souris/molette PC) ============ */
