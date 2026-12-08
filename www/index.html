@@ -330,6 +330,13 @@
         </label>
       </div>
 
+      <label><span id="mapContrastLabel">Contraste de la carte</span>
+        <select id="mapContrast">
+          <option value="high" id="optContrastHigh">Accentué</option>
+          <option value="normal" id="optContrastNormal">Standard</option>
+        </select>
+      </label>
+
       <label><span data-i18n="sat_label">Satellites (vue radar)</span>
         <select id="satMode">
           <option value="sky" data-i18n="sat_sky">Visible dans le ciel (élév. ≥ 15°)</option>
@@ -589,7 +596,7 @@ addEventListener('resize', paint);
 const DEFAULTS = {
   radius:30, refresh:10, spotlightDuration:5, lat:48.8566, lon:2.3522,
   follow:'', radarInfo1:'route', radarInfo2:'vrate', scaleDir:270, city:'Paris', showMap:true,
-  satMode:'sky', locMode:'city',
+  mapContrast:'high', satMode:'night', locMode:'city',
   notifEnabled:false, notifLocMode:'fixed', notifStart:'09:00', notifEnd:'00:00', notifRadius:5, ntfyTopic:'', updatedAt:0
 };
 let cfg = Object.assign({}, DEFAULTS);
@@ -611,7 +618,8 @@ function normalizeCfg(){
     cfg.city = (cfg.lat === DEFAULTS.lat && cfg.lon === DEFAULTS.lon) ? 'Paris' : t('my_position');
   }
   cfg.showMap = cfg.showMap !== false;
-  if (!['sky', 'night', 'ground', 'off'].includes(cfg.satMode)) cfg.satMode = 'sky';
+  if (!['normal', 'high'].includes(cfg.mapContrast)) cfg.mapContrast = 'high';
+  if (!['sky', 'night', 'ground', 'off'].includes(cfg.satMode)) cfg.satMode = 'night';
   // Migrate old notifLocMode to locMode
   if (!cfg.locMode && cfg.notifLocMode === 'gps') cfg.locMode = 'gps-follow';
   if (!['gps-follow', 'gps-once', 'city'].includes(cfg.locMode)) cfg.locMode = 'city';
@@ -627,7 +635,14 @@ function normalizeCfg(){
   delete cfg.proxy;
 }
 normalizeCfg();
-try { localStorage.setItem('fd-cfg', JSON.stringify(cfg)); } catch(e){}
+try {
+  if (!localStorage.getItem('fd-sat-night-v1')) {
+    cfg.satMode = 'night';
+    cfg.mapContrast = 'high';
+    localStorage.setItem('fd-sat-night-v1', '1');
+  }
+  localStorage.setItem('fd-cfg', JSON.stringify(cfg));
+} catch(e){}
 
 const AIRLINES = { UAL:'United', AAL:'American', DAL:'Delta', SWA:'Southwest', JBU:'JetBlue', ACA:'Air Canada', AFR:'Air France', BAW:'British Air', DLH:'Lufthansa', KLM:'KLM', RYR:'Ryanair', EZY:'easyJet', UAE:'Emirates', IBE:'Iberia', VLG:'Vueling', TVF:'Transavia', SWR:'Swiss', SAS:'SAS', TAP:'TAP Portugal', FDX:'FedEx', UPS:'UPS', QTR:'Qatar', THY:'Turkish', ETD:'Etihad', AZA:'ITA Airways', AUA:'Austrian', BEL:'Brussels', FIN:'Finnair', EIN:'Aer Lingus', NAX:'Norwegian', WZZ:'Wizz Air', ELY:'El Al', SIA:'Singapore', CPA:'Cathay', ANA:'ANA', JAL:'JAL', KAL:'Korean Air', QFA:'Qantas', OCN:'Discover', EWG:'Eurowings', CFG:'Condor', TOM:'TUI', TUI:'TUI', EXS:'Jet2', BCS:'DHL (EAT)', GEC:'Lufthansa Cargo', CLX:'Cargolux', MSR:'EgyptAir', RAM:'Royal Air Maroc', DAH:'Air Algerie', TAR:'Tunisair', AEE:'Aegean', LOT:'LOT Polish', CSA:'Czech Airlines', BTI:'airBaltic', HOP:'Air France Hop', AEA:'Air Europa', VOE:'Volotea', EZS:'easyJet CH', TRA:'Transavia', SXS:'SunExpress', PGT:'Pegasus', EJU:'easyJet' };
 const TYPES = { B737:'Boeing 737', B738:'Boeing 737-800', B739:'Boeing 737-900', B38M:'Boeing 737 MAX 8', B752:'Boeing 757-200', B763:'Boeing 767-300', B772:'Boeing 777-200', B77W:'Boeing 777-300ER', B788:'Boeing 787-8', B789:'Boeing 787-9', B744:'Boeing 747-400', A318:'Airbus A318', A319:'Airbus A319', A320:'Airbus A320', A321:'Airbus A321', A20N:'Airbus A320neo', A21N:'Airbus A321neo', A332:'Airbus A330-200', A333:'Airbus A330-300', A359:'Airbus A350-900', A388:'Airbus A380', E170:'Embraer 170', E190:'Embraer 190', E195:'Embraer 195', CRJ9:'CRJ-900', AT76:'ATR 72-600', DH8D:'Dash 8 Q400' };
@@ -1384,6 +1399,10 @@ function fillSettingsForm(){
   selPos = null;
   $('cityResults').hidden = true;
   $('showMap').value = cfg.showMap ? '1' : '0';
+  $('mapContrast').value = cfg.mapContrast || 'high';
+  if ($('mapContrastLabel')) $('mapContrastLabel').textContent = LANG === 'fr' ? 'Contraste de la carte' : 'Map contrast';
+  if ($('optContrastHigh')) $('optContrastHigh').textContent = LANG === 'fr' ? 'Accentué' : 'High';
+  if ($('optContrastNormal')) $('optContrastNormal').textContent = LANG === 'fr' ? 'Standard' : 'Standard';
   $('follow').value = cfg.follow || '';
   $('radarInfo1').value = cfg.radarInfo1;
   $('radarInfo2').value = cfg.radarInfo2;
@@ -1502,6 +1521,7 @@ $('save').onclick = async () => {
     refresh: Math.min(300, Math.max(2, +$('refresh').value||DEFAULTS.refresh)),
     lat: pos.lat, lon: pos.lon, city: pos.label,
     showMap: $('showMap').value==='1',
+    mapContrast: $('mapContrast').value,
     follow: $('follow').value.trim().toUpperCase().replace(/\s+/g,''),
     radarInfo1: $('radarInfo1').value,
     radarInfo2: $('radarInfo2').value,
@@ -1946,7 +1966,10 @@ function drawMap(c, cx, cy, R){
   if ((x1-x0+1)*(y1-y0+1) > 256) return;
   const lonOf = x => x/n*360-180, latOf = y => Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
   const sx = lon => cx + (lon-lon0)*kmx/rad*R, sy = lat => cy - (lat-lat0)*kmy/rad*R;
-  c.save(); c.beginPath(); c.arc(cx,cy,R,0,6.2832); c.clip(); c.globalAlpha = 0.55;
+  const highContrast = cfg.mapContrast === 'high';
+  c.save(); c.beginPath(); c.arc(cx,cy,R,0,6.2832); c.clip();
+  c.globalAlpha = highContrast ? 0.90 : 0.55;
+  if (highContrast && 'filter' in c) c.filter = 'contrast(1.45) brightness(1.18)';
   if (currentHeadingRad){ c.translate(cx, cy); c.rotate(-currentHeadingRad); c.translate(-cx, -cy); }
   for (let ty=y0; ty<=y1; ty++){ if (ty < 0 || ty >= n) continue;
     for (let tx=x0; tx<=x1; tx++){
@@ -1954,8 +1977,9 @@ function drawMap(c, cx, cy, R){
       const l = sx(lonOf(tx)), r = sx(lonOf(tx+1)), tp = sy(latOf(ty)), b = sy(latOf(ty+1));
       c.drawImage(t.img, l, tp, r-l+0.5, b-tp+0.5);
     } }
+  if ('filter' in c) c.filter = 'none';
   if (currentHeadingRad){ c.setTransform(1,0,0,1,0,0); }
-  c.globalAlpha = 1; c.fillStyle = 'rgba(8,60,25,.28)'; c.fillRect(cx-R, cy-R, 2*R, 2*R);
+  c.globalAlpha = 1; c.fillStyle = highContrast ? 'rgba(8,60,25,.14)' : 'rgba(8,60,25,.28)'; c.fillRect(cx-R, cy-R, 2*R, 2*R);
   c.restore();
 }
 
