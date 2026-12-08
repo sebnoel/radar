@@ -1084,18 +1084,35 @@ function render(){
   showPlane(planes[idx % planes.length]);
 }
 
+let tickSeq = 0;
+
 async function tick(){
-  const cLat = panAnim ? cfg.lat : viewLat(), cLon = panAnim ? cfg.lon : viewLon();
+  const mySeq = ++tickSeq;
+  const cLat = typeof targetViewLat === 'function' ? targetViewLat() : viewLat();
+  const cLon = typeof targetViewLon === 'function' ? targetViewLon() : viewLon();
   try {
     const ac = await fetchPlanes();
-    alertPlanes = ac.filter(a => typeof a.lat==='number' && typeof a.lon==='number')
+    if (mySeq !== tickSeq) return;
+    const now = Date.now();
+    const merged = new Map();
+    for (const prev of alertPlanes){
+      const prevCs = (prev.flight || '').trim().toUpperCase();
+      const isFollowed = !!(cfg.follow && prevCs === cfg.follow);
+      const maxAge = isFollowed ? 180000 : 25000;
+      if (prev.hex && now - (prev._t || 0) < maxAge) merged.set(prev.hex, prev);
+    }
+    for (const a of ac){
+      if (typeof a.lat === 'number' && typeof a.lon === 'number'){
+        merged.set(a.hex || `${a.flight}:${a.lat}:${a.lon}`, Object.assign(a, { _t: now }));
+      }
+    }
+    alertPlanes = [...merged.values()]
                     .map(a => Object.assign(a, {
                       _d: km(cfg.lat, cfg.lon, a.lat, a.lon),
-                      _vd: km(cLat, cLon, a.lat, a.lon),
-                      _t: Date.now()
+                      _vd: km(cLat, cLon, a.lat, a.lon)
                     }))
                     .sort((a,b) => a._vd - b._vd);
-    planes = alertPlanes.filter(a => a._vd <= cfg.radius);
+    planes = alertPlanes.filter(a => a._vd <= cfg.radius * 1.15);
     planes.slice(0, (cfg.radarInfo1 === 'route' || cfg.radarInfo2 === 'route') ? 12 : 3).forEach(fetchRoute);
     if (pickedHex && Date.now() < pickedUntil){
       const q = planes.find(a => a.hex === pickedHex);
@@ -1104,8 +1121,11 @@ async function tick(){
     status(t('status_planes', { n: planes.length, src: lastSource, time: hhmm(new Date()) }));
   } catch(e){
     status(t('err_network', { msg: e.message })); console.error(e);
-    if (cfg.follow) await fetchFollow();
-    if (pinned()) render(); else { updateButtons(); showError(e.message); }
+    if (cfg.follow){
+    if (followPlane) upsertTrackedPlaneIntoLists(followPlane);
+    await fetchFollow();
+    if (followPlane) upsertTrackedPlaneIntoLists(followPlane);
+  }if (pinned()) render(); else { updateButtons(); showError(e.message); }
     return;
   }
   if (cfg.follow) await fetchFollow();
@@ -2233,7 +2253,9 @@ function drawRadar(frameTime){
     const vy = (p.lat - vLat)*kmy + dyStep;
     const [rpx, rpy] = rotateRadarVec(vx/cfg.radius*R, -vy/cfg.radius*R);
     const px = cx + rpx, py = cy + rpy;
-    if (Math.hypot(px-cx,py-cy) > R) continue;
+    const csCheck = (p.flight || '').trim().toUpperCase();
+    const isFollowedDraw = !!(cfg.follow && csCheck === cfg.follow);
+    if (!isFollowedDraw && Math.hypot(px-cx,py-cy) > R) continue;
 
     // Distance réelle par rapport à la maison (pour l'angle zénithal et l'info distance)
     const hx = (p.lon - cfg.lon)*homeKmx + dxStep;
@@ -2723,18 +2745,18 @@ function checkAlertEntries(){
   if ($('settings').classList.contains('open')) return;
 
   // Si un vol est suivi sur le radar, décaler la carte 15s avant qu'il ne sorte du disque
-  if (cfg.follow && view === 'radar' && followPlane && !isDragging && !isPinching && !panAnim && now - lastAutoRecenterAt > 5000){
+  if (cfg.follow && view === 'radar' && followPlane && !isDragging && !isPinching && !panAnim
+      && now - lastAutoRecenterAt > 6000 && (followPlane._t || 0) >= lastAutoRecenterAt){
     const rLat = viewLat(), rLon = viewLon();
     const rKmx = 111.32 * Math.cos(rLat * Math.PI / 180);
     const tr = (followPlane.track || 0) * Math.PI / 180;
     const speedKmS = (followPlane.gs || 0) * 1.852 / 3600;
-    const dtSec = Math.min(30, (now - (followPlane._t || now)) / 1000);
+    const dtSec = Math.min(15, Math.max(0, (now - (followPlane._t || now)) / 1000));
     const curDx = (followPlane.lon - rLon) * rKmx + Math.sin(tr) * speedKmS * dtSec;
     const curDy = (followPlane.lat - rLat) * 110.57 + Math.cos(tr) * speedKmS * dtSec;
     const distNow = Math.hypot(curDx, curDy);
     const distIn15s = Math.hypot(curDx + Math.sin(tr) * speedKmS * 15, curDy + Math.cos(tr) * speedKmS * 15);
-    // Déclenche si l'avion est à moins de 15s de franchir le bord extérieur du disque (et s'en éloigne)
-    if (distIn15s >= cfg.radius && distIn15s > distNow){
+    if (distNow > cfg.radius * 0.55 && distIn15s >= cfg.radius && distIn15s > distNow){
       lastAutoRecenterAt = now;
       positionRadarAheadOfAircraft(followPlane);
     }
