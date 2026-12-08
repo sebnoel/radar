@@ -108,7 +108,10 @@
   html.web-browser #trackBtn { top:max(46px, calc(var(--sat) + 38px)); }
   @media (orientation: landscape) { #trackBtn { top:max(10px, calc(var(--sat) + 6px)); } }
   #trackBtn:hover, #trackBtn:focus-visible { opacity:1; background:rgba(28,36,52,.92); border-color:rgba(255,255,255,.45); }
-  #trackBtn.active { opacity:.95; color:#ffdf78; background:rgba(56,42,12,.88); border-color:rgba(255,190,60,.75); }
+  #trackBtn.active { opacity:.95; color:#ffb4b4; background:rgba(68,16,20,.9); border-color:rgba(255,69,58,.75); padding-right:6px; }
+  #trackClearBtn { display:none; align-items:center; justify-content:center; width:22px; height:22px; margin-left:2px; border-radius:50%; background:rgba(255,255,255,.12); color:#fff; font-size:12px; line-height:1; }
+  #trackBtn.active #trackClearBtn { display:inline-flex; }
+  #trackClearBtn:hover { background:rgba(255,69,58,.65); }
 
   #trackModal { position:fixed; inset:0; z-index:11; background:rgba(0,0,0,.88); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; font-family:system-ui,sans-serif; padding:max(12px, var(--sat)) 12px max(12px, var(--sab)); }
   #trackModal.open { display:flex; }
@@ -150,6 +153,7 @@
     <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/>
   </svg>
   <span id="trackBtnLabel">Vol</span>
+  <span id="trackClearBtn" role="button" aria-label="Arrêter le suivi" title="Arrêter le suivi">✕</span>
 </button>
 <button id="gear" aria-label="Paramètres" data-i18n-title="settings">⚙</button>
 
@@ -816,13 +820,7 @@ async function fetchFollow(){
     if (!onGround) followSeenAir = true;
     if (followSeenAir && onGround) { landed(); return; }
     fetchRoute(ac);
-    if (followRadarLock && view === 'radar' && !isDragging && !isPinching){
-      panLat = Math.max(-85, Math.min(85, ac.lat)) - cfg.lat;
-      panLon = ac.lon - cfg.lon;
-      while (panLon > 180) panLon -= 360;
-      while (panLon < -180) panLon += 360;
-      updateRecenterBtn();
-    }
+
   } else {
     followPlane = null; followAirborne = false;
     const gone = Date.now() - followLastSeen;
@@ -849,16 +847,36 @@ function normalizeCallsignInput(raw){
   return candidates;
 }
 
-function centerRadarOnAircraft(ac, lockCamera = true){
+let lastAutoRecenterAt = 0;
+
+function positionRadarAheadOfAircraft(ac){
   if (!ac || typeof ac.lat !== 'number' || typeof ac.lon !== 'number') return;
-  followRadarLock = lockCamera;
+  // Place le nouveau centre radar devant l'avion (à 80% du rayon dans le sens de son cap)
+  // pour que l'avion se retrouve juste à l'entrée du disque radar
+  const tr = (ac.track || 0) * Math.PI / 180;
+  const leadKm = cfg.radius * 0.80;
+  const coslat = Math.max(0.1, Math.cos(ac.lat * Math.PI / 180));
+  const targetLat = Math.max(-85, Math.min(85, ac.lat + (Math.cos(tr) * leadKm) / 110.57));
+  const targetLon = ac.lon + (Math.sin(tr) * leadKm) / (111.32 * coslat);
+
+  panAnim = null;
+  panLat = targetLat - cfg.lat;
+  panLon = targetLon - cfg.lon;
+  while (panLon > 180) panLon -= 360;
+  while (panLon < -180) panLon += 360;
+  updateRecenterBtn();
+  scheduleRadarFetch(0);
+}
+
+function centerRadarOnAircraft(ac){
+  if (!ac || typeof ac.lat !== 'number' || typeof ac.lon !== 'number') return;
+  followRadarLock = false; // Carte figée : l'avion s'écarte naturellement du centre
   panAnim = null;
   panLat = Math.max(-85, Math.min(85, ac.lat)) - cfg.lat;
   panLon = ac.lon - cfg.lon;
   while (panLon > 180) panLon -= 360;
   while (panLon < -180) panLon += 360;
 
-  // Ensure radar radius covers at least 45 km around the target so map & nearby context load cleanly
   if (cfg.radius < 45){
     cfg.radius = 45;
     saveCfg();
@@ -866,6 +884,19 @@ function centerRadarOnAircraft(ac, lockCamera = true){
   updateRecenterBtn();
   showRadar(15000, false, true);
   scheduleRadarFetch(0);
+}
+
+function stopTrackingFlight(){
+  cfg.follow = '';
+  cfg.updatedAt = Date.now();
+  saveCfg();
+  pushFullConfig().catch(() => {});
+  followRadarLock = false;
+  resetFollow();
+  resetPan();
+  $('trackModal').classList.remove('open');
+  updateTrackHudButton();
+  render();
 }
 
 function updateTrackHudButton(){
@@ -2165,10 +2196,21 @@ function drawRadar(frameTime){
     const insideAlertZone = cfg.notifEnabled && dkHome <= alertRadiusKm;
     if (insideAlertZone) zoneExitOrangeUntil.set(hexNorm, now + 10000);
     const inOrangeTrail = (zoneExitOrangeUntil.get(hexNorm) || 0) > now;
-    const inOrangeState = insideAlertZone || inOrangeTrail || isOrangeGlow;
-    const inAlert = inOrangeState || isPicked;
+    const cs = (p.flight || p.hex || '?').trim(), infos = [radarInfoText(p, cs, dkHome, cfg.radarInfo1), radarInfoText(p, cs, dkHome, cfg.radarInfo2)].filter(Boolean);
+    const followed = !!(cfg.follow && cs.toUpperCase() === cfg.follow);
+    const inOrangeState = !followed && (insideAlertZone || inOrangeTrail || isOrangeGlow);
+    const inAlert = !followed && (inOrangeState || isPicked);
 
-    if (isGlowRed || isOrangeGlow){
+    // Disque rouge transparent autour de l'avion suivi
+    if (followed){
+      c.save();
+      c.fillStyle = 'rgba(255, 59, 48, 0.24)';
+      c.beginPath(); c.arc(px, py, s * 2.5, 0, 6.2832); c.fill();
+      c.strokeStyle = 'rgba(255, 69, 58, 0.85)';
+      c.lineWidth = 1.8 * d;
+      c.beginPath(); c.arc(px, py, s * 2.5, 0, 6.2832); c.stroke();
+      c.restore();
+    } else if (isGlowRed || isOrangeGlow){
       const pulse = 0.55 + 0.45 * Math.sin(frameTime / 110);
       const rgb = isOrangeGlow ? '255, 149, 0' : '255, 59, 48';
       const hexCol = isOrangeGlow ? '#ff9500' : '#ff3b30';
@@ -2189,18 +2231,16 @@ function drawRadar(frameTime){
     }
 
     c.save(); c.translate(px,py); c.rotate(tr - currentHeadingRad);
-    c.fillStyle = inOrangeState ? '#ff9500' : (inAlert ? '#ffbe3c' : '#d6ff3a');
-    c.shadowColor = inOrangeState ? '#ff9500' : (inAlert ? '#ffbe3c' : '#d6ff3a');
+    c.fillStyle = followed ? '#ff3b30' : (inOrangeState ? '#ff9500' : (inAlert ? '#ffbe3c' : '#d6ff3a'));
+    c.shadowColor = followed ? '#ff3b30' : (inOrangeState ? '#ff9500' : (inAlert ? '#ffbe3c' : '#d6ff3a'));
     c.shadowBlur = 10*d;
     c.beginPath(); PLANE.forEach(([a,b],i) => i ? c.lineTo(a*s,b*s) : c.moveTo(a*s,b*s)); c.closePath(); c.fill();
     c.restore(); c.shadowBlur = 0;
 
-    const cs = (p.flight || p.hex || '?').trim(), infos = [radarInfoText(p, cs, dkHome, cfg.radarInfo1), radarInfoText(p, cs, dkHome, cfg.radarInfo2)].filter(Boolean);
-    const followed = cfg.follow && cs === cfg.follow;
-    c.font = mono(fs); c.fillStyle = inOrangeState ? '#ffaa33' : (inAlert ? '#ffcf6e' : (followed ? '#ffffff' : '#e8ffe0'));
+    c.font = mono(fs); c.fillStyle = followed ? '#ff6961' : (inOrangeState ? '#ffaa33' : (inAlert ? '#ffcf6e' : '#e8ffe0'));
     c.shadowColor = '#000'; c.shadowBlur = 4*d;
     const lx = px + s*1.4, ly = py - fs*0.15; c.fillText(cs, lx, ly);
-    if (infos.length){ c.font = mono(fs*0.75); c.fillStyle = inOrangeState ? 'rgba(255, 170, 51, 0.95)' : (inAlert ? 'rgba(255, 207, 110, 0.92)' : `rgba(${GL},.95)`); infos.forEach((t,i) => c.fillText(t, lx, ly + fs*(0.95 + i*0.85))); }
+    if (infos.length){ c.font = mono(fs*0.75); c.fillStyle = followed ? 'rgba(255, 138, 128, 0.95)' : (inOrangeState ? 'rgba(255, 170, 51, 0.95)' : (inAlert ? 'rgba(255, 207, 110, 0.92)' : `rgba(${GL},.95)`)); infos.forEach((t,i) => c.fillText(t, lx, ly + fs*(0.95 + i*0.85))); }
     c.shadowBlur = 0;
     c.font = mono(fs);
     radarHits.push({ hex:p.hex, x:px, y:py, r:Math.max(30*d, s*2.5), lx, ly:ly-fs*0.6, lw:c.measureText(cs).width, lh:fs*(1.1 + infos.length*0.85) });
@@ -2572,7 +2612,8 @@ function enqueueAutoSpotlight(type, id, isZoneAlert = false){
   const now = Date.now();
   if (now < startupIgnoreUntil) return;
   if (screenPinned || $('settings').classList.contains('open') || $('trackModal').classList.contains('open')) return;
-  if (pinned() && view === 'led'){
+  // Tant que le suivi d'un vol est actif (non fermé par X), aucune interruption de vue
+  if (cfg.follow){
     registerRadarGlow(type, id, isZoneAlert, radarGlowPendingDeadline(now));
     return;
   }
@@ -2622,7 +2663,25 @@ function checkAlertEntries(){
   for (const [hex, state] of radarPresence){ if (now - state.lastSeen > 600000) radarPresence.delete(hex); }
   if ($('settings').classList.contains('open')) return;
 
-  if (overflowQueue.length > 0 && !screenPinned && view === 'radar' && now >= radarHoldUntil && now >= autoSwitchLockUntil && now >= startupIgnoreUntil){
+  // Si un vol est suivi sur le radar, décaler la carte 15s avant qu'il ne sorte du disque
+  if (cfg.follow && view === 'radar' && followPlane && !isDragging && !isPinching && !panAnim && now - lastAutoRecenterAt > 5000){
+    const rLat = viewLat(), rLon = viewLon();
+    const rKmx = 111.32 * Math.cos(rLat * Math.PI / 180);
+    const tr = (followPlane.track || 0) * Math.PI / 180;
+    const speedKmS = (followPlane.gs || 0) * 1.852 / 3600;
+    const dtSec = Math.min(30, (now - (followPlane._t || now)) / 1000);
+    const curDx = (followPlane.lon - rLon) * rKmx + Math.sin(tr) * speedKmS * dtSec;
+    const curDy = (followPlane.lat - rLat) * 110.57 + Math.cos(tr) * speedKmS * dtSec;
+    const distNow = Math.hypot(curDx, curDy);
+    const distIn15s = Math.hypot(curDx + Math.sin(tr) * speedKmS * 15, curDy + Math.cos(tr) * speedKmS * 15);
+    // Déclenche si l'avion est à moins de 15s de franchir le bord extérieur du disque (et s'en éloigne)
+    if (distIn15s >= cfg.radius && distIn15s > distNow){
+      lastAutoRecenterAt = now;
+      positionRadarAheadOfAircraft(followPlane);
+    }
+  }
+
+  if (!cfg.follow && overflowQueue.length > 0 && !screenPinned && view === 'radar' && now >= radarHoldUntil && now >= autoSwitchLockUntil && now >= startupIgnoreUntil){
     autoBatchQueue = overflowQueue.splice(0, 5);
     activeBatchCount = autoBatchQueue.length;
     advanceAutoBatch();
@@ -3073,23 +3132,17 @@ function commitTrackedFlight(destination){
   }
 }
 
+$('trackClearBtn').onclick = e => {
+  e.stopPropagation();
+  stopTrackingFlight();
+};
 $('trackBtn').onclick = e => { e.stopPropagation(); openTrackModal(); };
 $('trackClose').onclick = () => $('trackModal').classList.remove('open');
 $('trackSearchBtn').onclick = runTrackValidation;
 $('trackInput').addEventListener('keydown', e => { if (e.key === 'Enter') runTrackValidation(); });
 $('chooseRadarBtn').onclick = () => commitTrackedFlight('radar');
 $('chooseLedBtn').onclick = () => commitTrackedFlight('led');
-$('stopTrackBtn').onclick = () => {
-  cfg.follow = '';
-  cfg.updatedAt = Date.now();
-  saveCfg();
-  pushFullConfig().catch(() => {});
-  resetFollow();
-  resetPan();
-  $('trackModal').classList.remove('open');
-  updateTrackHudButton();
-  render();
-};
+$('stopTrackBtn').onclick = stopTrackingFlight;
 
 /* ============ Démarrage & Synchronisation automatique ============ */
 const qp = new URLSearchParams(location.search);
