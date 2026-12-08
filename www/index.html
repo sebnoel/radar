@@ -674,9 +674,28 @@ function resetPan(){
   panLon = 0;
   updateRecenterBtn();
 }
+function animatePanTo(targetPanLat, targetPanLon, dur = 450){
+  if (Math.abs(panLat - targetPanLat) < 1e-4 && Math.abs(panLon - targetPanLon) < 1e-4){
+    panAnim = null;
+    panLat = targetPanLat;
+    panLon = targetPanLon;
+    updateRecenterBtn();
+    return;
+  }
+  panAnim = {
+    startLat: panLat,
+    startLon: panLon,
+    endLat: targetPanLat,
+    endLon: targetPanLon,
+    t0: performance.now(),
+    dur
+  };
+  updateRecenterBtn();
+}
+
 function smoothRecenter(){
   if (Math.abs(panLat) < 1e-4 && Math.abs(panLon) < 1e-4){ resetPan(); return; }
-  panAnim = { startLat: panLat, startLon: panLon, t0: performance.now(), dur: 450 };
+  animatePanTo(0, 0, 450);
   $('recenter').hidden = true;
   tick();
 }
@@ -879,13 +898,12 @@ function positionRadarAheadOfAircraft(ac){
   const targetLat = Math.max(-85, Math.min(85, ac.lat + (Math.cos(tr) * leadKm) / 110.57));
   const targetLon = ac.lon + (Math.sin(tr) * leadKm) / (111.32 * coslat);
 
-  panAnim = null;
-  panLat = targetLat - cfg.lat;
-  panLon = targetLon - cfg.lon;
-  while (panLon > 180) panLon -= 360;
-  while (panLon < -180) panLon += 360;
-  scheduleRadarFetch(0);
-  updateRecenterBtn();
+  const nextPanLat = targetLat - cfg.lat;
+  let nextPanLon = targetLon - cfg.lon;
+  while (nextPanLon > 180) nextPanLon -= 360;
+  while (nextPanLon < -180) nextPanLon += 360;
+  animatePanTo(nextPanLat, nextPanLon, 1400);
+  setTimeout(() => scheduleRadarFetch(0), 700);
 }
 
 function centerRadarOnAircraft(ac){
@@ -1895,12 +1913,22 @@ if ('ResizeObserver' in window){
 function stepPanAnim(){
   if (!panAnim) return;
   const k = Math.min(1, (performance.now() - panAnim.t0) / panAnim.dur);
-  const ease = 1 - Math.pow(1 - k, 3); // Ease-out cubic
+  // Courbe ease-in-out cubic : démarrage doux, glissement fluide, arrêt naturel
+  const ease = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  const endLat = panAnim.endLat ?? 0;
+  const endLon = panAnim.endLon ?? 0;
   if (k >= 1){
-    resetPan();
+    panAnim = null;
+    if (Math.abs(endLat) < 1e-5 && Math.abs(endLon) < 1e-5){
+      resetPan();
+    } else {
+      panLat = endLat;
+      panLon = endLon;
+      updateRecenterBtn();
+    }
   } else {
-    panLat = panAnim.startLat * (1 - ease);
-    panLon = panAnim.startLon * (1 - ease);
+    panLat = panAnim.startLat + (endLat - panAnim.startLat) * ease;
+    panLon = panAnim.startLon + (endLon - panAnim.startLon) * ease;
   }
 }
 
