@@ -730,10 +730,18 @@ var worker_default = {
           }
         }
       }
-      for (const h of ["https://api.adsb.lol", "https://api.airplanes.live"]) {
+      const upstreams = ["https://api.adsb.lol", "https://api.airplanes.live", "https://api.adsb.one"];
+      if (mC) upstreams.push("https://opendata.adsb.fi");
+      for (const h of upstreams) {
         try {
           const r2 = await fetch(h + u.pathname + u.search, { headers: UA_HEADER, cf: { cacheTtl: 5, cacheEverything: true } });
-          if (r2.ok) return new Response(r2.body, { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
+          if (r2.ok) {
+            const data = await r2.json();
+            const list = data.ac || data.aircraft || [];
+            if (list.length > 0 || h === upstreams[upstreams.length - 1]) {
+              return new Response(JSON.stringify(data), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
+            }
+          }
         } catch (e) {
         }
       }
