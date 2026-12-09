@@ -3154,6 +3154,19 @@ function crossTrackKm(lat, lon, lat1, lon1, lat2, lon2){
   return Math.abs(Math.asin(Math.sin(d13) * Math.sin(t13 - t12)) * R);
 }
 
+function greatCirclePoint(lat1, lon1, lat2, lon2, f){
+  const r = Math.PI / 180;
+  const p1 = lat1 * r, l1 = lon1 * r, p2 = lat2 * r, l2 = lon2 * r;
+  const d = 2 * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2));
+  if (d < 1e-6) return [lat1, lon1];
+  const A = Math.sin((1 - f) * d) / Math.sin(d);
+  const B = Math.sin(f * d) / Math.sin(d);
+  const x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2);
+  const y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2);
+  const z = A * Math.sin(p1) + B * Math.sin(p2);
+  return [Math.atan2(z, Math.hypot(x, y)) / r, Math.atan2(y, x) / r];
+}
+
 async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
   const prefixes = new Set();
   for (const c of candidates){
@@ -3199,12 +3212,21 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
   if (!routeInfo || !prefixes.size) return null;
 
   const distKm = km(routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon);
-  const points = distKm <= 850
-    ? [[(routeInfo.origLat + routeInfo.destLat) / 2, (routeInfo.origLon + routeInfo.destLon) / 2, Math.min(250, Math.max(60, distKm / 2 / 1.852 + 45))]]
-    : [[routeInfo.origLat, routeInfo.origLon, 250], [routeInfo.destLat, routeInfo.destLon, 250]];
+  const points = [];
+  if (distKm <= 850){
+    const [mLat, mLon] = greatCirclePoint(routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon, 0.5);
+    points.push([mLat, mLon, Math.min(250, Math.max(60, distKm / 2 / 1.852 + 45))]);
+  } else {
+    // Cercles de 250 NM (~463 km) tous les ~750 km le long de l'orthodromie (couvre aussi les routes polaires CDG->SEA)
+    const steps = Math.min(14, Math.max(2, Math.ceil(distKm / 750)));
+    for (let i = 0; i <= steps; i++){
+      const [pLat, pLon] = greatCirclePoint(routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon, i / steps);
+      points.push([pLat, pLon, 250]);
+    }
+  }
 
   const seenHex = new Map();
-  for (const [pLat, pLon, radNm] of points){
+  await Promise.all(points.map(async ([pLat, pLon, radNm]) => {
     try {
       const area = await getJSON(`${RELAY_URL}/v2/point/${pLat.toFixed(4)}/${pLon.toFixed(4)}/${Number(radNm).toFixed(0)}`);
       for (const a of (area.ac || area.aircraft || [])){
@@ -3214,7 +3236,7 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
         seenHex.set(a.hex || fl, a);
       }
     } catch(e){}
-  }
+  }));
 
   const expectedBearing = bearingDeg(routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon);
   const scored = [];
@@ -3222,27 +3244,27 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
     const cs = (a.flight || "").trim().toUpperCase();
     const dOrig = km(a.lat, a.lon, routeInfo.origLat, routeInfo.origLon);
     const dDest = km(a.lat, a.lon, routeInfo.destLat, routeInfo.destLon);
-    if (dOrig + dDest > distKm * 1.35 + 80) continue;
+    if (dOrig + dDest > distKm * 1.25 + 80) continue;
 
     const xtk = crossTrackKm(a.lat, a.lon, routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon);
     const nearAirport = dOrig < 35 || dDest < 35;
     let headingDiff = 0;
     if (typeof a.track === "number"){
-      const legBearing = dOrig > 25 ? bearingDeg(a.lat, a.lon, routeInfo.destLat, routeInfo.destLon) : expectedBearing;
+      const legBearing = dDest > 25 ? bearingDeg(a.lat, a.lon, routeInfo.destLat, routeInfo.destLon) : expectedBearing;
       headingDiff = Math.abs(((a.track - legBearing + 540) % 360) - 180);
-      if (!nearAirport && headingDiff > 65) continue;
+      if (!nearAirport && headingDiff > 55) continue;
     }
-    if (!nearAirport && xtk > 55) continue;
+    if (!nearAirport && xtk > 85) continue;
 
     const exactBonus = extraCallsigns.has(cs) ? -500 : 0;
     const isAlphanumericAtc = /^[A-Z]{3}\d+[A-Z]+$/.test(cs);
     const penalty = exactBonus + (isAlphanumericAtc ? 0 : 80);
-    scored.push({ ac: a, score: penalty + xtk + headingDiff * 0.5 });
+    scored.push({ ac: a, dOrig, dDest, score: penalty + xtk + headingDiff * 0.5 });
   }
   scored.sort((x, y) => x.score - y.score);
 
   const unresolved = [];
-  for (const { ac } of scored.slice(0, 15)){
+  for (const { ac, dOrig, dDest } of scored.slice(0, 15)){
     const cs = (ac.flight || "").trim().toUpperCase();
     if (extraCallsigns.has(cs)) return ac;
     try {
@@ -3250,16 +3272,15 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
       if (Array.isArray(rj)) rj = rj[0];
       const codes = `${rj?._airport_codes_iata || ""} ${rj?._airport_codes_icao || ""}`.trim().toUpperCase();
       if (!codes || codes === "UNKNOWN"){
-        // Pour un long-courrier (>1500 km), ne jamais deviner sans route confirmée
-        if (distKm <= 1500) unresolved.push(ac);
+        // Accepter si court/moyen-courrier OU si en plein vol en route (> 500 km des deux aéroports, évite les approches à Séoul/Seattle)
+        if (distKm <= 1500 || (dOrig > 500 && dDest > 500)) unresolved.push(ac);
         continue;
       }
       const hasOrig = (routeInfo.origIata && codes.includes(routeInfo.origIata)) || (routeInfo.origIcao && codes.includes(routeInfo.origIcao));
       const hasDest = (routeInfo.destIata && codes.includes(routeInfo.destIata)) || (routeInfo.destIcao && codes.includes(routeInfo.destIcao));
       if (hasOrig && hasDest) return ac;
-      // Sinon route connue mais différente (ex. CGK-ICN au lieu de CDG-ICN) -> rejeté !
     } catch(e){
-      if (distKm <= 1500) unresolved.push(ac);
+      if (distKm <= 1500 || (dOrig > 500 && dDest > 500)) unresolved.push(ac);
     }
   }
   return unresolved.length ? unresolved[0] : null;
