@@ -1164,13 +1164,24 @@ function render(){
     else show({ l1:'Following', l2:cfg.follow, l4:'Searching...', l5l:'Not in the air yet' });
     return;
   }
-  if (pickedSat && Date.now() < pickedUntil){
+  if (pickedSat && (screenPinned || Date.now() < pickedUntil)){
     const sRec = satRecords.find(s => s.id === pickedSat);
     if (sRec){ showSatellite(sRec); return; }
   }
-  if (pickedHex && Date.now() < pickedUntil){
-    const q = planes.find(a => a.hex === pickedHex);
-    if (q){ showPlane(q); return; }
+  if (pickedHex && (screenPinned || Date.now() < pickedUntil)){
+    const norm = String(pickedHex).replace(/^~/, '').trim().toLowerCase();
+    const q = planes.find(a => String(a.hex || '').replace(/^~/, '').trim().toLowerCase() === norm)
+           || alertPlanes.find(a => String(a.hex || '').replace(/^~/, '').trim().toLowerCase() === norm)
+           || (followPlane && String(followPlane.hex || '').replace(/^~/, '').trim().toLowerCase() === norm ? followPlane : null);
+    if (q){
+      if (screenPinned) pinnedSnapshot = Object.assign({}, q);
+      showPlane(q);
+      return;
+    }
+    if (screenPinned && pinnedSnapshot){
+      showPlane(pinnedSnapshot);
+      return;
+    }
   }
   if(!planes.length){
     show({ l1:'Radar', l2:'No aircraft', l4:`Radius ${cfg.radius}km`, l5l:`Src ${lastSource}`, l6:`Every ${cfg.refresh}s` });
@@ -1237,7 +1248,7 @@ function start(){
   timer = setInterval(tick, Math.max(2, cfg.refresh)*1000);
   rotTimer = setInterval(()=>{
     if (isAutoBatchActive) return;
-    if ((pickedSat || pickedHex) && Date.now() < pickedUntil) render();
+    if (screenPinned || ((pickedSat || pickedHex) && Date.now() < pickedUntil)) render();
     else { idx++; render(); }
   }, 8000);
 }
@@ -1897,11 +1908,46 @@ function updatePinUI(){
 }
 updatePinUI();
 
+let pinnedSnapshot = null;
+
 $('pinBtn').onclick = e => {
   e.stopPropagation();
   $('pinBtn').blur();
   screenPinned = !screenPinned;
-  if (screenPinned) cancelSpotlightByHuman();
+  if (screenPinned){
+    // Capturer l'appareil actuellement affiché (spotlight auto, sélection manuelle, suivi ou rotation)
+    let curSat = pickedSat || (activeSpotlightItem?.type === 'sat' ? activeSpotlightItem.id : '');
+    let curHex = pickedHex || (activeSpotlightItem?.type === 'plane' ? activeSpotlightItem.id : '');
+    if (!curSat && !curHex){
+      if (!isAutoBatchActive && pinned() && followPlane){
+        curHex = followPlane.hex || '';
+        pinnedSnapshot = Object.assign({}, followPlane);
+      } else if (planes.length){
+        const curPlane = planes[idx % planes.length];
+        curHex = curPlane?.hex || '';
+        if (curPlane) pinnedSnapshot = Object.assign({}, curPlane);
+      }
+    }
+    cancelSpotlightByHuman();
+    if (curSat){
+      pickedSat = curSat;
+      pickedHex = '';
+      pickedUntil = Infinity;
+    } else if (curHex){
+      pickedHex = curHex;
+      pickedSat = '';
+      pickedUntil = Infinity;
+      if (!pinnedSnapshot){
+        const q = alertPlanes.find(a => String(a.hex || '').toLowerCase() === String(curHex).toLowerCase());
+        if (q) pinnedSnapshot = Object.assign({}, q);
+      }
+    }
+    render();
+  } else {
+    pinnedSnapshot = null;
+    if (pickedUntil === Infinity) pickedUntil = 0;
+    render();
+  }
   updatePinUI();
 };
 
