@@ -28,11 +28,7 @@
   #gear:hover,#gear:focus { opacity:.85; }
 
   #radar { position:fixed; inset:0; width:100%; height:100%; display:none; z-index:3; background:#010805; cursor:pointer; touch-action:none; }
-  #dock { position:fixed; left:50%; transform:translateX(-50%); bottom:max(10px, var(--sab)); z-index:5; display:none; gap:10px; }
-  #dock button { font:13px system-ui,sans-serif; color:#cfd6e6; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); border-radius:999px; padding:6px 16px; opacity:.3; cursor:pointer; letter-spacing:.02em; }
-  #dock button.on { opacity:.75; border-color:rgba(255,255,255,.45); }
-  #dock button:hover, #dock button:focus-visible { opacity:1; }
-
+  #recenter[hidden] { display:none !important; }
   #recenter { position:fixed; left:50%; transform:translateX(-50%); bottom:max(14px, var(--sab)); z-index:5; font:13px system-ui,sans-serif; color:#e8ffe0; background:rgba(10,32,18,.88); border:1px solid rgba(90,255,130,.45); border-radius:999px; padding:7px 16px; cursor:pointer; letter-spacing:.02em; box-shadow:0 2px 10px rgba(0,0,0,.6); }
   #recenter:hover, #recenter:focus-visible { background:rgba(18,56,32,.95); border-color:rgba(90,255,130,.85); }
 
@@ -108,9 +104,9 @@
   html.web-browser #trackBtn { top:max(46px, calc(var(--sat) + 38px)); }
   @media (orientation: landscape) { #trackBtn { top:max(10px, calc(var(--sat) + 6px)); } }
   #trackBtn:hover, #trackBtn:focus-visible { opacity:1; background:rgba(28,36,52,.92); border-color:rgba(255,255,255,.45); }
-  #trackBtn.active { opacity:.95; color:#ffb4b4; background:rgba(68,16,20,.9); border-color:rgba(255,69,58,.75); padding-right:6px; transition:opacity .65s ease, background .15s, border-color .15s; }
+  #trackBtn.active { opacity:.95; color:#ffb4b4; background:rgba(68,16,20,.9); border-color:rgba(255,69,58,.75); padding-right:4px; transition:opacity .65s ease, background .15s, border-color .15s; }
   #trackBtn.active.faded { opacity:0 !important; pointer-events:none; }
-  #trackClearBtn { display:none; align-items:center; justify-content:center; width:22px; height:22px; margin-left:2px; border-radius:50%; background:rgba(255,255,255,.12); color:#fff; font-size:12px; line-height:1; }
+  #trackClearBtn { display:none; align-items:center; justify-content:center; width:28px; height:28px; margin-left:4px; border-left:1px solid rgba(255,255,255,.18); border-radius:0 999px 999px 0; background:transparent; color:#fff; font-size:13px; line-height:1; }
   #trackBtn.active #trackClearBtn { display:inline-flex; }
   #trackClearBtn:hover { background:rgba(255,69,58,.65); }
 
@@ -123,6 +119,8 @@
   #trackCard button.p:hover { background:#255be6; }
   #trackCard button.g { background:#123820; border:1px solid rgba(90,255,130,.45); color:#e8ffe0; }
   #trackCard button.g:hover { background:#194d2c; }
+  #trackCard button.est { background:#2b210a; border:1px solid rgba(255,190,60,.55); color:#ffdf78; width:100%; margin-top:8px; }
+  #trackCard button.est:hover { background:#3d2f0e; }
   #trackCard button.danger { background:rgba(180,35,35,.22); border:1px solid rgba(255,90,90,.4); color:#ffb4b4; font-size:13px; padding:9px; }
   #trackCard [hidden] { display:none !important; }
   .track-quick { display:flex; flex-wrap:wrap; gap:6px; }
@@ -137,7 +135,13 @@
   .track-preview .tp-meta { font:12px ui-monospace,Menlo,Consolas,monospace; color:#8fa4c4; }
   .track-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px; }
   #trackMsg { font-size:13px; color:#9aa6bf; min-height:1.2em; }
-  #trackMsg.err { color:#ff8a8a; }
+  #trackMsg { line-height:1.45; }
+  #trackMsg.err { color:#ffb4b4; background:rgba(180,35,35,.16); border:1px solid rgba(255,90,90,.28); border-radius:10px; padding:10px 12px; }
+  #trackMsg .tm-title { font-weight:600; color:#fff; margin-bottom:4px; }
+  #trackMsg .tm-reason { font-size:12px; color:#c4cde0; margin-bottom:8px; }
+  .track-ext-links { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .track-ext-links a { display:inline-flex; align-items:center; gap:4px; background:#182238; border:1px solid #2b3f6b; color:#b7ceff; text-decoration:none; font-size:12px; font-weight:500; padding:6px 10px; border-radius:8px; }
+  .track-ext-links a:hover { background:#22304d; color:#fff; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
 <script src="i18n.js"></script>
@@ -146,10 +150,6 @@
 
 <canvas id="led"></canvas>
 <canvas id="radar"></canvas>
-<div id="dock">
-  <button id="bNormal" type="button">Normal</button>
-  <button id="bFollow" type="button"></button>
-</div>
 <button id="recenter" type="button" hidden data-i18n="recenter">Recentrer</button>
 <button id="pinBtn" type="button" aria-label="Figer l'écran actuel" title="Figer l'écran actuel"></button>
 <button id="orientBtn" type="button" hidden aria-label="Activer l'orientation boussole" title="Activer l'orientation boussole"></button>
@@ -170,9 +170,8 @@
     </div>
     <div class="input-group">
       <input id="trackInput" type="text" placeholder="Ex. AF37LF ou AFR37LF" autocapitalize="characters" autocomplete="off" spellcheck="false">
-      <button id="trackSearchBtn" type="button" class="p">Vérifier</button>
+      <button id="trackSearchBtn" type="button" class="p">Rechercher</button>
     </div>
-    <div id="trackQuickList" class="track-quick" hidden></div>
     <div id="trackMsg">Entrez un numéro de vol ou indicatif pour vérifier son statut en direct.</div>
     <div id="trackResult" class="track-preview" hidden>
       <div class="tp-head">
@@ -838,10 +837,54 @@ let followPlane = null, followAirborne = false, followSeenAir = false, followLas
 const pinned = () => !!cfg.follow && (followMode === 'follow' || (followMode === 'auto' && followAirborne));
 
 function saveCfg(){ try { localStorage.setItem('fd-cfg', JSON.stringify(cfg)); } catch(e){} }
-function resetFollow(){ followMode='auto'; followPlane=null; followAirborne=false; followSeenAir=false; followLastSeen=0; followLow=false; }
+function resetFollow(){ followMode='auto'; followPlane=null; followAirborne=false; followSeenAir=false; followLastSeen=0; followLow=false; estimatedFollowState=null; }
 
 function landed(){
   cfg.follow = ''; cfg.updatedAt = Date.now(); saveCfg(); pushFullConfig().catch(()=>{}); resetFollow(); render();
+}
+
+let estimatedFollowState = null;
+
+function advanceEstimatedAircraft(est){
+  if (!est) return null;
+  const dtSec = Math.max(0, (Date.now() - est.lastStepAt) / 1000);
+  est.lastStepAt = Date.now();
+  const stepKm = (460 * 1.852 / 3600) * dtSec;
+  const remKm = km(est.lat, est.lon, est.destLat, est.destLon);
+  const frac = remKm > 5 ? Math.min(0.99, stepKm / remKm) : 0.99;
+  const [nLat, nLon] = greatCirclePoint(est.lat, est.lon, est.destLat, est.destLon, frac);
+  est.lat = nLat;
+  est.lon = nLon;
+  est.track = bearingDeg(est.lat, est.lon, est.destLat, est.destLon);
+  return {
+    flight: est.callsign,
+    hex: 'est-' + est.callsign.toLowerCase(),
+    lat: est.lat,
+    lon: est.lon,
+    alt_baro: 35000,
+    gs: 460,
+    track: est.track,
+    ownOp: est.airlineName || '',
+    _estimated: true,
+    _t: Date.now(),
+    _d: km(cfg.lat, cfg.lon, est.lat, est.lon)
+  };
+}
+
+function upsertTrackedPlaneIntoLists(ac){
+  if (!ac || typeof ac.lat !== 'number' || typeof ac.lon !== 'number') return;
+  const cs = (ac.flight || cfg.follow || '').trim().toUpperCase();
+  const cLat = viewLat(), cLon = viewLon();
+  ac._d = km(cfg.lat, cfg.lon, ac.lat, ac.lon);
+  ac._vd = km(cLat, cLon, ac.lat, ac.lon);
+  ac._t = Date.now();
+  const match = a => (a.flight || '').trim().toUpperCase() === cs || (ac.hex && a.hex === ac.hex);
+  const idxP = planes.findIndex(match);
+  if (idxP >= 0) planes[idxP] = ac;
+  else planes.unshift(ac);
+  const idxA = alertPlanes.findIndex(match);
+  if (idxA >= 0) alertPlanes[idxA] = ac;
+  else alertPlanes.unshift(ac);
 }
 
 async function fetchFollow(){
@@ -862,6 +905,11 @@ async function fetchFollow(){
   }
 
   if (ac){
+    // Signal ADS-B réel reçu : désactiver le mode estimé et basculer sur le direct
+    if (estimatedFollowState && estimatedFollowState.callsign === cs){
+      estimatedFollowState = null;
+    }
+    ac._estimated = false;
     ac._d = km(cfg.lat, cfg.lon, ac.lat, ac.lon);
     const onGround = ac.alt_baro === 'ground' || (typeof ac.alt_baro === 'number' && ac.alt_baro < 100 && (ac.gs||0) < 60);
     followPlane = ac; followLastSeen = Date.now();
@@ -869,8 +917,18 @@ async function fetchFollow(){
     followLow = typeof ac.alt_baro === 'number' && ac.alt_baro < 4000;
     if (!onGround) followSeenAir = true;
     if (followSeenAir && onGround) { landed(); return; }
+    upsertTrackedPlaneIntoLists(ac);
     fetchRoute(ac);
 
+  } else if (estimatedFollowState && estimatedFollowState.callsign === cs){
+    const estAc = advanceEstimatedAircraft(estimatedFollowState);
+    if (estAc){
+      followPlane = estAc;
+      followAirborne = true;
+      followSeenAir = true;
+      followLastSeen = Date.now();
+      upsertTrackedPlaneIntoLists(estAc);
+    }
   } else {
     followPlane = null; followAirborne = false;
     const gone = Date.now() - followLastSeen;
@@ -944,60 +1002,67 @@ function stopTrackingFlight(){
   pushFullConfig().catch(() => {});
   followRadarLock = false;
   resetFollow();
-  resetPan();
   $('trackModal').classList.remove('open');
+  lastTrackHudState = "";
   updateTrackHudButton(true);
+  updateRecenterBtn();
   render();
+  tick();
 }
 
 let trackHudFadeTimer = null;
 
 function isTrackHudFaded(){
   const btn = $('trackBtn');
-  return !!(btn && btn.classList.contains('active') && btn.classList.contains('faded'));
+  return !!(view === 'led' && btn && btn.classList.contains('active') && btn.classList.contains('faded'));
 }
 
 function scheduleTrackHudFade(){
   clearTimeout(trackHudFadeTimer);
   const btn = $('trackBtn');
   if (!btn) return;
-  if (!cfg.follow){
+  if (!cfg.follow || view === 'radar'){
     btn.classList.remove('faded');
     return;
   }
   btn.classList.remove('faded');
   trackHudFadeTimer = setTimeout(() => {
-    if (cfg.follow && !$('trackModal').classList.contains('open')){
+    if (view === 'led' && cfg.follow && !$('trackModal').classList.contains('open')){
       btn.classList.add('faded');
     }
   }, 3000);
 }
 
-function updateTrackHudButton(keepVisible = true){
+let lastTrackHudState = "";
+function updateTrackHudButton(autoFade = true){
   const btn = $('trackBtn');
   const lbl = $('trackBtnLabel');
   if (!btn || !lbl) return;
   if (cfg.follow){
     btn.classList.add('active');
     lbl.textContent = cfg.follow;
-    if (keepVisible) scheduleTrackHudFade();
+    const stateKey = `${view}:${cfg.follow}`;
+    if (stateKey !== lastTrackHudState){
+      lastTrackHudState = stateKey;
+      if (autoFade && view === 'led') scheduleTrackHudFade();
+      else {
+        clearTimeout(trackHudFadeTimer);
+        btn.classList.remove('faded');
+      }
+    }
   } else {
+    lastTrackHudState = "";
     clearTimeout(trackHudFadeTimer);
     btn.classList.remove('active', 'faded');
-    lbl.textContent = LANG === 'fr' ? 'Vol' : 'Flight';
+    lbl.textContent = LANG === 'fr' ? 'Suivre' : 'Track';
   }
 }
 
+
+
 function updateButtons(){
-  updateTrackHudButton(false);
-  // Masquer le dock du bas quand un suivi direct est actif pour éviter tout chevauchement avec le texte LED
-  $('dock').style.display = (cfg.follow && followMode !== 'follow' && view === 'led') ? 'flex' : 'none';
-  if (!cfg.follow) return;
-  const pin = pinned();
-  $('bFollow').textContent = pin ? (cfg.follow + ' · Radar ↗') : cfg.follow;
-  $('bFollow').classList.toggle('on', pin);
-  $('bNormal').classList.toggle('on', !pin);
-};
+  updateTrackHudButton(view === 'led');
+}
 
 function showPlane(p){
   const cs = (p.flight||p.hex||'').trim();
@@ -1009,7 +1074,7 @@ function showPlane(p){
 
   let alt = 'ground';
   if (typeof p.alt_baro === 'number') alt = p.alt_baro >= 18000 ? 'FL' + String(Math.round(p.alt_baro/100)).padStart(3,'0') : Math.round(p.alt_baro/100)*100 + 'ft';
-  const altTxt = (alt.length <= 6 ? 'Alt ' : '') + alt;
+  const altTxt = p._estimated ? 'Est. FL350' : ((alt.length <= 6 ? 'Alt ' : '') + alt);
 
   let eta = '--:--', toGo = `${fmt(p._d)}km away`, bar = Math.max(0.03, 1 - p._d/cfg.radius);
   if (rt && rt.dest){
@@ -1158,7 +1223,11 @@ async function tick(){
   }if (pinned()) render(); else { updateButtons(); showError(e.message); }
     return;
   }
-  if (cfg.follow) await fetchFollow();
+  if (cfg.follow){
+    if (followPlane) upsertTrackedPlaneIntoLists(followPlane);
+    await fetchFollow();
+    if (followPlane) upsertTrackedPlaneIntoLists(followPlane);
+  }
   render();
 }
 
@@ -1721,12 +1790,9 @@ let clickT = null;
 cvs.addEventListener('click', () => {
   clearTimeout(clickT);
   clickT = setTimeout(() => {
-    if (pinned() && followPlane){
-      if (isTrackHudFaded()){
-        scheduleTrackHudFade();
-      } else {
-        centerRadarOnAircraft(followPlane);
-      }
+    if (cfg.follow && followPlane){
+      followMode = 'follow';
+      centerRadarOnAircraft(followPlane);
     } else {
       showRadar(10000, false, true);
     }
@@ -1758,6 +1824,7 @@ let activeSpotlightItem = null; // { type, id, isZoneAlert, snapshot } actuellem
 let spotlightLockUntil = 0;
 let spotlightToken = 0;         // jeton anti-collision des timers
 let activeBatchCount = 0;
+let preAlertReturnView = null;
 const MIN_AUTO_STATE_MS = 5000;
 let pinDimTimer = null;
 
@@ -1967,14 +2034,12 @@ function hideRadar(isAuto = false, isHuman = false){
   if (isHuman) cancelSpotlightByHuman();
   else if (spotlightLocked() && !isAuto) return;
   autoSwitchLockUntil = isAuto ? (Date.now() + MIN_AUTO_STATE_MS) : 0;
-  const wasPanned = Math.abs(panLat) > 1e-4 || Math.abs(panLon) > 1e-4;
   view = 'led';
   rcv.style.display = 'none';
-  resetPan();
+  updateRecenterBtn();
   updateButtons();
   updatePinUI();
   updateOrientUI();
-  if (wasPanned) tick();
 }
 
 addEventListener('resize', () => { if (view === 'radar') sizeRadar(); });
@@ -2386,10 +2451,15 @@ function drawRadar(frameTime){
   const hudY = (isLandscape ? Math.max(48, safe.top + 44) : Math.max(54, safe.top + topInsetExtra)) * d;
   const hudFont = Math.max(11*d, R*0.028);
   c.font = mono(hudFont); c.fillStyle = `rgba(${GL},.85)`; c.textAlign = 'left'; c.textBaseline = 'top';
-  const acWord = planes.length > 1 ? t('hud_aircraft_many') : t('hud_aircraft_one');
-  const hud = cfg.notifEnabled
-    ? t('hud_radar_alert', { n: planes.length, ac: acWord, rad: cfg.radius, alert: cfg.notifRadius })
-    : t('hud_radar', { n: planes.length, ac: acWord, rad: cfg.radius });
+  const realCount = planes.filter(p => !p._estimated).length;
+  const acWord = realCount > 1 ? t('hud_aircraft_many') : t('hud_aircraft_one');
+  let hud = cfg.notifEnabled
+    ? t('hud_radar_alert', { n: realCount, ac: acWord, rad: cfg.radius, alert: cfg.notifRadius })
+    : t('hud_radar', { n: realCount, ac: acWord, rad: cfg.radius });
+  if (realCount === 0){
+    const noAcTxt = LANG === 'fr' ? 'Aucun avion détecté' : 'No aircraft detected';
+    hud = hud.replace(/^0\s+[^·]+/, noAcTxt + ' ');
+  }
   c.fillText(hud, hudX, hudY);
 
   if (cfg.satMode !== 'off'){
@@ -2578,16 +2648,46 @@ function radarClick(e){
     const dd = inLabel ? 0 : Math.hypot(x-h.x, y-h.y);
     if (dd < h.r && dd < bd){ best = h; bd = dd; }
   }
-  hideRadar(false, true);
   if (best){
+    const q = planes.find(a => a.hex === best.hex);
+    const clickedCs = (q?.flight || '').trim().toUpperCase();
+    const isFollowedPlane = !!(cfg.follow && clickedCs === cfg.follow);
+    if (isFollowedPlane){
+      followMode = 'follow';
+      pickedHex = ''; pickedSat = ''; pickedUntil = 0;
+      hideRadar(false, true);
+      render();
+      return;
+    }
+    if (cfg.follow){
+      // Aperçu temporaire d'un autre avion sur LED, puis retour automatique au radar de suivi
+      const previewSec = cfg.spotlightDuration > 0 ? cfg.spotlightDuration : 8;
+      followMode = 'normal';
+      pickedHex = best.hex; pickedSat = ''; pickedUntil = Date.now() + previewSec * 1000;
+      if (q) fetchRoute(q);
+      hideRadar(false, true);
+      render();
+      clearTimeout(autoLcdTimer);
+      autoLcdTimer = setTimeout(() => {
+        if (cfg.follow && view === 'led' && pickedHex === best.hex){
+          pickedHex = ''; pickedUntil = 0;
+          followMode = 'follow';
+          if (followPlane) centerRadarOnAircraft(followPlane);
+          else showRadar(10000, false, true);
+        }
+      }, previewSec * 1000);
+      return;
+    }
+    hideRadar(false, true);
     pickedHex = best.hex; pickedSat = ''; pickedUntil = Date.now() + 120000;
     isAutoBatchActive = false;
     activeSpotlightItem = null;
     spotlightLockUntil = 0;
     autoBatchQueue = [];
-    if (pinned()) followMode = 'normal';
-    const q = planes.find(a => a.hex === best.hex); if (q) fetchRoute(q);
+    if (q) fetchRoute(q);
     render();
+  } else {
+    hideRadar(false, true);
   }
 }
 let radarClickT = null;
@@ -2714,6 +2814,19 @@ function advanceAutoBatch(expectedToken = spotlightToken){
     ledAlertBorder = false;
     paint();
     spotlightToken++;
+    if (cfg.follow){
+      followMode = 'follow';
+      const ret = preAlertReturnView || 'radar';
+      preAlertReturnView = null;
+      if (ret === 'radar'){
+        showRadar(0, true);
+      } else {
+        if (view === 'radar') hideRadar(true);
+        render();
+      }
+      return;
+    }
+    preAlertReturnView = null;
     if (view === 'led') showRadar(0, true);
     return;
   }
@@ -2742,6 +2855,7 @@ function advanceAutoBatch(expectedToken = spotlightToken){
   }
   if (pinned()) followMode = 'normal';
 
+  if (cfg.follow && !preAlertReturnView) preAlertReturnView = view;
   if (view === 'radar') hideRadar(true);
   render();
 }
@@ -2750,8 +2864,8 @@ function enqueueAutoSpotlight(type, id, isZoneAlert = false){
   const now = Date.now();
   if (now < startupIgnoreUntil) return;
   if (screenPinned || $('settings').classList.contains('open') || $('trackModal').classList.contains('open')) return;
-  // Tant que le suivi d'un vol est actif (non fermé par X), aucune interruption de vue
-  if (cfg.follow){
+  // Pendant un suivi, seules les alertes de zone domicile basculent temporairement le LED (sans déplacer le radar)
+  if (cfg.follow && !isZoneAlert){
     registerRadarGlow(type, id, isZoneAlert, radarGlowPendingDeadline(now));
     return;
   }
@@ -3167,7 +3281,7 @@ function greatCirclePoint(lat1, lon1, lat2, lon2, f){
   return [Math.atan2(z, Math.hypot(x, y)) / r, Math.atan2(y, x) / r];
 }
 
-async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
+async function resolveCommercialFlightViaAdsbLol(rawInput, candidates, diagOut = null){
   const prefixes = new Set();
   for (const c of candidates){
     const m = c.match(/^([A-Z]{3})/);
@@ -3186,15 +3300,19 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
       if (fr?.origin?.latitude && fr?.destination?.latitude){
         if (fr.airline?.icao) prefixes.add(fr.airline.icao.toUpperCase());
         routeInfo = {
+          airlineName: fr.airline?.name || "",
           origIata: (fr.origin.iata_code || "").toUpperCase(),
           destIata: (fr.destination.iata_code || "").toUpperCase(),
           origIcao: (fr.origin.icao_code || "").toUpperCase(),
           destIcao: (fr.destination.icao_code || "").toUpperCase(),
+          origCity: fr.origin.municipality || "",
+          destCity: fr.destination.municipality || "",
           origLat: fr.origin.latitude,
           origLon: fr.origin.longitude,
           destLat: fr.destination.latitude,
           destLon: fr.destination.longitude
         };
+        if (diagOut) diagOut.routeInfo = routeInfo;
         break;
       }
     } catch(e){}
@@ -3217,7 +3335,6 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
     const [mLat, mLon] = greatCirclePoint(routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon, 0.5);
     points.push([mLat, mLon, Math.min(250, Math.max(60, distKm / 2 / 1.852 + 45))]);
   } else {
-    // Cercles de 250 NM (~463 km) tous les ~750 km le long de l'orthodromie (couvre aussi les routes polaires CDG->SEA)
     const steps = Math.min(14, Math.max(2, Math.ceil(distKm / 750)));
     for (let i = 0; i <= steps; i++){
       const [pLat, pLon] = greatCirclePoint(routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon, i / steps);
@@ -3237,6 +3354,8 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
       }
     } catch(e){}
   }));
+
+  if (diagOut) diagOut.corridorCandidates = seenHex.size;
 
   const expectedBearing = bearingDeg(routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon);
   const scored = [];
@@ -3264,34 +3383,46 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
   scored.sort((x, y) => x.score - y.score);
 
   const unresolved = [];
-  for (const { ac, dOrig, dDest } of scored.slice(0, 15)){
+  for (const { ac } of scored.slice(0, 10)){
     const cs = (ac.flight || "").trim().toUpperCase();
     if (extraCallsigns.has(cs)) return ac;
+    let codes = "";
     try {
       let rj = await getJSON(`${RELAY_URL}/api/0/route/${encodeURIComponent(cs)}/${ac.lat}/${ac.lon}`);
       if (Array.isArray(rj)) rj = rj[0];
-      const codes = `${rj?._airport_codes_iata || ""} ${rj?._airport_codes_icao || ""}`.trim().toUpperCase();
-      if (!codes || codes === "UNKNOWN"){
-        // Accepter si court/moyen-courrier OU si en plein vol en route (> 500 km des deux aéroports, évite les approches à Séoul/Seattle)
-        if (distKm <= 1500 || (dOrig > 500 && dDest > 500)) unresolved.push(ac);
-        continue;
-      }
-      const hasOrig = (routeInfo.origIata && codes.includes(routeInfo.origIata)) || (routeInfo.origIcao && codes.includes(routeInfo.origIcao));
-      const hasDest = (routeInfo.destIata && codes.includes(routeInfo.destIata)) || (routeInfo.destIcao && codes.includes(routeInfo.destIcao));
-      if (hasOrig && hasDest) return ac;
-    } catch(e){
-      if (distKm <= 1500 || (dOrig > 500 && dDest > 500)) unresolved.push(ac);
+      codes = `${rj?._airport_codes_iata || ""} ${rj?._airport_codes_icao || ""}`.trim().toUpperCase();
+    } catch(e){}
+
+    // Si adsb.lol n'a pas la route, vérifier via adsbdb pour éviter de confondre ex. AMS->HEL avec AMS->PEK
+    if (!codes || codes === "UNKNOWN"){
+      try {
+        const j2 = await getJSON(`${RELAY_URL}/adsbdb/v0/callsign/${encodeURIComponent(cs)}`);
+        const fr2 = j2?.response?.flightroute;
+        if (fr2?.origin && fr2?.destination){
+          codes = `${fr2.origin.iata_code || ""} ${fr2.origin.icao_code || ""} ${fr2.destination.iata_code || ""} ${fr2.destination.icao_code || ""}`.trim().toUpperCase();
+        }
+      } catch(e){}
     }
+
+    if (!codes || codes === "UNKNOWN"){
+      // Ne jamais deviner sur un long-courrier (> 1500 km) où plusieurs vols partent dans la même direction
+      if (distKm <= 1500) unresolved.push(ac);
+      continue;
+    }
+    const hasOrig = (routeInfo.origIata && codes.includes(routeInfo.origIata)) || (routeInfo.origIcao && codes.includes(routeInfo.origIcao));
+    const hasDest = (routeInfo.destIata && codes.includes(routeInfo.destIata)) || (routeInfo.destIcao && codes.includes(routeInfo.destIcao));
+    if (hasOrig && hasDest) return ac;
   }
   return unresolved.length ? unresolved[0] : null;
 }
 
 async function lookupFlightForTracking(rawInput){
   const candidates = normalizeCallsignInput(rawInput);
-  if (!candidates.length) return { flight: null, netErr: null };
+  if (!candidates.length) return { flight: null, netErr: null, diag: {} };
 
   let lastNetErr = null;
   let anySuccess = false;
+  const diag = { candidates, routeInfo: null, corridorCandidates: 0 };
 
   for (const cs of candidates){
     let ac = alertPlanes.find(a => (a.flight || "").trim().toUpperCase() === cs)
@@ -3313,31 +3444,31 @@ async function lookupFlightForTracking(rawInput){
       const canonical = (ac.flight || cs).trim().toUpperCase();
       ac._d = km(cfg.lat, cfg.lon, ac.lat, ac.lon);
       await fetchRoute(ac);
-      return { flight: { callsign: canonical, aircraft: ac }, netErr: null };
+      return { flight: { callsign: canonical, aircraft: ac }, netErr: null, diag };
     }
   }
 
   try {
-    const matchedAc = await resolveCommercialFlightViaAdsbLol(rawInput, candidates);
+    const matchedAc = await resolveCommercialFlightViaAdsbLol(rawInput, candidates, diag);
     anySuccess = true;
     if (matchedAc){
       const canonical = (matchedAc.flight || candidates[0]).trim().toUpperCase();
       matchedAc._d = km(cfg.lat, cfg.lon, matchedAc.lat, matchedAc.lon);
       await fetchRoute(matchedAc);
-      return { flight: { callsign: canonical, aircraft: matchedAc }, netErr: null };
+      return { flight: { callsign: canonical, aircraft: matchedAc }, netErr: null, diag };
     }
   } catch(e){
     lastNetErr = e.message || lastNetErr;
   }
 
-  return { flight: null, netErr: anySuccess ? null : lastNetErr };
+  return { flight: null, netErr: anySuccess ? null : lastNetErr, diag };
 }
 
 function openTrackModal(){
   const isFr = LANG === 'fr';
   $('trackTitle').textContent = isFr ? 'Suivre un vol' : 'Track a flight';
   $('trackInput').placeholder = isFr ? 'Ex. AF37LF ou AFR37LF' : 'e.g. UA2186 or UAL2186';
-  $('trackSearchBtn').textContent = isFr ? 'Vérifier' : 'Verify';
+  $('trackSearchBtn').textContent = isFr ? 'Rechercher' : 'Search';
   $('chooseRadarBtn').textContent = isFr ? 'Centrer le radar' : 'Center Radar';
   $('chooseLedBtn').textContent = isFr ? 'Afficher sur LED' : 'Show on LED';
   $('stopTrackBtn').textContent = isFr ? 'Arrêter le suivi' : 'Stop tracking';
@@ -3350,26 +3481,105 @@ function openTrackModal(){
     ? 'Entrez un numéro de vol pour vérifier sa position en direct.'
     : 'Enter a flight number to verify its live transponder status.';
 
-  // Proposer jusqu'à 5 vols actuellement détectés sur le radar pour sélection rapide
-  const qBox = $('trackQuickList');
-  qBox.textContent = '';
-  const nearby = planes.map(p => (p.flight || '').trim().toUpperCase()).filter(Boolean).slice(0, 5);
-  if (nearby.length){
-    nearby.forEach(cs => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = cs;
-      b.onclick = () => { $('trackInput').value = cs; runTrackValidation(); };
-      qBox.appendChild(b);
-    });
-    qBox.hidden = false;
-  } else {
-    qBox.hidden = true;
-  }
-
   $('trackModal').classList.add('open');
   setTimeout(() => $('trackInput').focus(), 60);
   if (cfg.follow) runTrackValidation();
+}
+
+function renderTrackNotFoundDiagnostic(raw, diag){
+  const isFr = LANG === 'fr';
+  const box = $('trackMsg');
+  box.textContent = '';
+  box.classList.add('err');
+
+  const cleanInput = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const primaryCs = (diag?.candidates?.[0] || cleanInput).toUpperCase();
+  const ri = diag?.routeInfo;
+
+  const titleDiv = document.createElement('div');
+  titleDiv.className = 'tm-title';
+  if (ri){
+    const orig = ri.origCity ? `${ri.origCity} (${ri.origIata || ri.origIcao})` : (ri.origIata || ri.origIcao);
+    const dest = ri.destCity ? `${ri.destCity} (${ri.destIata || ri.destIcao})` : (ri.destIata || ri.destIcao);
+    const comp = ri.airlineName ? `${ri.airlineName} · ` : '';
+    titleDiv.textContent = isFr
+      ? `Vol identifié : ${comp}${orig} → ${dest} (hors couverture ADS-B).`
+      : `Flight identified: ${comp}${orig} → ${dest} (outside ADS-B coverage).`;
+  } else {
+    titleDiv.textContent = isFr
+      ? `Aucun signal ADS-B ni itinéraire trouvé pour « ${raw.toUpperCase()} ».`
+      : `No live ADS-B signal or route found for "${raw.toUpperCase()}".`;
+  }
+  box.appendChild(titleDiv);
+
+  const reasonDiv = document.createElement('div');
+  reasonDiv.className = 'tm-reason';
+  if (ri){
+    reasonDiv.textContent = isFr
+      ? `L'appareil survole actuellement une zone sans récepteurs ADS-B terrestres (océan, région polaire ou zone isolée). Vous pouvez activer le suivi estimé ci-dessous : l'app basculera automatiquement sur le signal réel dès qu'il sera capté.`
+      : `The aircraft is currently flying over an area without ground ADS-B receivers (ocean, polar or remote region). You can start estimated tracking below: the app will automatically switch to the live signal once detected.`;
+  } else {
+    reasonDiv.textContent = isFr
+      ? `Vérifiez le numéro de vol (ex. AF338 ou FIN73) et assurez-vous que l'appareil est actuellement en vol dans une zone couverte par des récepteurs ADS-B terrestres.`
+      : `Check the flight number (e.g. AF338 or FIN73) and make sure the aircraft is currently airborne within ground ADS-B receiver coverage.`;
+  }
+  box.appendChild(reasonDiv);
+
+  if (ri && typeof ri.origLat === 'number' && typeof ri.destLat === 'number'){
+    const estBtn = document.createElement('button');
+    estBtn.type = 'button';
+    estBtn.className = 'est';
+    estBtn.textContent = isFr
+      ? 'Suivre en position estimée (bascule auto en direct)'
+      : 'Track estimated position (auto-switches when live)';
+    estBtn.onclick = () => startEstimatedTracking(primaryCs, ri);
+    box.appendChild(estBtn);
+  }
+}
+
+function startEstimatedTracking(callsign, ri){
+  const isFr = LANG === 'fr';
+  const [midLat, midLon] = greatCirclePoint(ri.origLat, ri.origLon, ri.destLat, ri.destLon, 0.5);
+  const tr = bearingDeg(midLat, midLon, ri.destLat, ri.destLon);
+  const oN = ri.origCity || ri.origIata || ri.origIcao;
+  const dN = ri.destCity || ri.destIata || ri.destIcao;
+  const codeTxt = `${ri.origIata || ri.origIcao} -> ${ri.destIata || ri.destIcao}`;
+  const cityTxt = `${oN} -> ${dN}`;
+
+  routeCache[callsign] = {
+    text: codeTxt,
+    city: cityTxt,
+    led: clean(cityTxt).length <= 14 ? cityTxt : codeTxt,
+    orig: { lat: ri.origLat, lon: ri.origLon },
+    dest: { lat: ri.destLat, lon: ri.destLon }
+  };
+
+  estimatedFollowState = {
+    callsign,
+    airlineName: ri.airlineName || '',
+    lat: midLat,
+    lon: midLon,
+    destLat: ri.destLat,
+    destLon: ri.destLon,
+    track: tr,
+    lastStepAt: Date.now()
+  };
+
+  const estAc = advanceEstimatedAircraft(estimatedFollowState);
+  validatedFlight = { callsign, aircraft: estAc };
+
+  $('tpCallsign').textContent = callsign;
+  $('tpStatus').textContent = isFr ? 'Position estimée' : 'Estimated';
+  $('tpStatus').classList.add('ground');
+  $('tpAirlineRoute').textContent = `${ri.airlineName ? ri.airlineName + ' · ' : ''}${codeTxt.replace(' -> ', ' → ')}`;
+  $('tpTelemetry').textContent = isFr
+    ? 'Trajectoire estimée à 50% (bascule auto dès réception ADS-B)'
+    : 'Estimated mid-route position (auto-switches on ADS-B signal)';
+  $('trackMsg').classList.remove('err');
+  $('trackMsg').textContent = isFr
+    ? 'Position estimée prête. Choisissez le mode d’affichage :'
+    : 'Estimated position ready. Choose how to follow it:';
+  $('trackResult').hidden = false;
 }
 
 async function runTrackValidation(){
@@ -3388,7 +3598,7 @@ async function runTrackValidation(){
   $('trackMsg').textContent = isFr ? 'Recherche du transpondeur en direct…' : 'Searching live transponder…';
 
   try {
-    const { flight: found, netErr } = await lookupFlightForTracking(raw);
+    const { flight: found, netErr, diag } = await lookupFlightForTracking(raw);
     if (!found){
       validatedFlight = null;
       $('trackMsg').classList.add('err');
@@ -3397,9 +3607,7 @@ async function runTrackValidation(){
           ? `Erreur réseau lors de la recherche (${netErr}). Réessayez dans quelques secondes.`
           : `Network error while searching (${netErr}). Please try again.`;
       } else {
-        $('trackMsg').textContent = isFr
-          ? `Aucun vol actif trouvé pour « ${raw.toUpperCase()} » (atterri, pas encore décollé ou hors couverture ADS-B).`
-          : `No active aircraft found for "${raw.toUpperCase()}" (landed, not airborne yet, or outside ADS-B coverage).`;
+        renderTrackNotFoundDiagnostic(raw, diag);
       }
       return;
     }
@@ -3439,8 +3647,11 @@ function commitTrackedFlight(destination){
   saveCfg();
   pushFullConfig().catch(() => {});
 
+  const savedEst = aircraft._estimated ? estimatedFollowState : null;
   resetFollow();
+  estimatedFollowState = savedEst;
   followPlane = aircraft;
+  upsertTrackedPlaneIntoLists(aircraft);
   followAirborne = true;
   followSeenAir = true;
   followLastSeen = Date.now();
@@ -3460,11 +3671,19 @@ function commitTrackedFlight(destination){
   }
 }
 
+$('trackClearBtn').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+});
 $('trackClearBtn').onclick = e => {
+  e.preventDefault();
   e.stopPropagation();
   stopTrackingFlight();
 };
-$('trackBtn').onclick = e => { e.stopPropagation(); openTrackModal(); };
+$('trackBtn').onclick = e => {
+  if (e.target && e.target.closest('#trackClearBtn')) return;
+  e.stopPropagation();
+  openTrackModal();
+};
 $('trackClose').onclick = () => $('trackModal').classList.remove('open');
 $('trackSearchBtn').onclick = runTrackValidation;
 $('trackInput').addEventListener('keydown', e => { if (e.key === 'Enter') runTrackValidation(); });
