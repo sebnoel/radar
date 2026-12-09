@@ -345,10 +345,20 @@
 
       <label><span data-i18n="sat_label">Satellites (vue radar)</span>
         <select id="satMode">
-          <option value="sky" data-i18n="sat_sky">Visible dans le ciel (élév. ≥ 15°)</option>
+          <option value="sky" data-i18n="sat_sky">Visible dans le ciel (élév. ≥ 30°)</option>
           <option value="night" data-i18n="sat_night">Visible la nuit uniquement (coucher → lever du soleil)</option>
           <option value="ground" data-i18n="sat_ground">Trace au sol (rayon radar)</option>
           <option value="off" data-i18n="sat_off">Désactivés</option>
+        </select>
+      </label>
+
+      <label id="satMinElevWrap"><span id="satMinElevLabel">Élévation min. satellites (angle depuis l'horizon)</span>
+        <select id="satMinElev">
+          <option value="15">15°</option>
+          <option value="30" selected>30°</option>
+          <option value="45">45°</option>
+          <option value="60">60°</option>
+          <option value="75">75°</option>
         </select>
       </label>
 
@@ -602,7 +612,7 @@ addEventListener('resize', paint);
 const DEFAULTS = {
   radius:30, refresh:10, spotlightDuration:5, lat:48.8566, lon:2.3522,
   follow:'', radarInfo1:'route', radarInfo2:'vrate', scaleDir:270, city:'Paris', showMap:true,
-  mapContrast:'high', satMode:'night', locMode:'city',
+  mapContrast:'high', satMode:'night', satMinElev:30, locMode:'city',
   notifEnabled:false, notifLocMode:'fixed', notifStart:'09:00', notifEnd:'00:00', notifRadius:5, ntfyTopic:'', updatedAt:0
 };
 let cfg = Object.assign({}, DEFAULTS);
@@ -626,6 +636,8 @@ function normalizeCfg(){
   cfg.showMap = cfg.showMap !== false;
   if (!['normal', 'high'].includes(cfg.mapContrast)) cfg.mapContrast = 'high';
   if (!['sky', 'night', 'ground', 'off'].includes(cfg.satMode)) cfg.satMode = 'night';
+  const satElev = Number(cfg.satMinElev);
+  cfg.satMinElev = [15, 30, 45, 60, 75].includes(satElev) ? satElev : 30;
   // Migrate old notifLocMode to locMode
   if (!cfg.locMode && cfg.notifLocMode === 'gps') cfg.locMode = 'gps-follow';
   if (!['gps-follow', 'gps-once', 'city'].includes(cfg.locMode)) cfg.locMode = 'city';
@@ -872,6 +884,8 @@ const IATA_TO_ICAO = Object.fromEntries(
   Object.entries(BRAND).map(([icao, info]) => [info[1], icao])
 );
 
+const EXTRA_IATA_ICAO = {AF:'AFR',KL:'KLM',BA:'BAW',LH:'DLH',LX:'SWR',OS:'AUA',SN:'BEL',IB:'IBE',VY:'VLG',AZ:'ITY',TP:'TAP',SK:'SAS',AY:'FIN',EI:'EIN',U2:'EZY',EC:'EJU',FR:'RYR',W6:'WZZ',TO:'TVF',HV:'TRA',KE:'KAL',OZ:'AAR',JL:'JAL',NH:'ANA',SQ:'SIA',CX:'CPA',QF:'QFA',AC:'ACA',UA:'UAL',AA:'AAL',DL:'DAL',TK:'THY',EK:'UAE',QR:'QTR',EY:'ETD',SV:'SVA',AT:'RAM',AH:'DAH',TU:'TAR'};
+Object.assign(IATA_TO_ICAO, EXTRA_IATA_ICAO);
 function normalizeCallsignInput(raw){
   const cleanCs = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!cleanCs) return [];
@@ -1286,8 +1300,9 @@ function getVisibleSatellites(nowDate, cx, cy, R, cLat, cLon){
       const altKm = geo.height;
 
       if (cfg.satMode === 'sky' || cfg.satMode === 'night'){
-        if (elevDeg < 15) return null;
-        const frac = (90 - elevDeg) / 75;
+        const minElev = cfg.satMinElev || 30;
+        if (elevDeg < minElev) return null;
+        const frac = (90 - elevDeg) / Math.max(1, 90 - minElev);
         return {
           px: cx + Math.sin(look.azimuth) * frac * R,
           py: cy - Math.cos(look.azimuth) * frac * R,
@@ -1467,7 +1482,23 @@ function fillSettingsForm(){
   $('radarInfo2').value = cfg.radarInfo2;
   $('spotlightDuration').value = String(cfg.spotlightDuration);
   $('scaleDir').value = String(cfg.scaleDir);
-  $('satMode').value = cfg.satMode || 'sky';
+  $('satMode').value = cfg.satMode || 'night';
+  $('satMinElev').value = String(cfg.satMinElev || 30);
+  if ($('satMinElevLabel')) $('satMinElevLabel').textContent = LANG === 'fr'
+    ? "Élévation min. satellites (angle depuis l'horizon)"
+    : 'Min. satellite elevation (angle above horizon)';
+  const updateSatElevUi = () => {
+    const mode = $('satMode').value;
+    const elev = $('satMinElev').value;
+    if ($('satMinElevWrap')) $('satMinElevWrap').hidden = (mode === 'off' || mode === 'ground');
+    const skyOpt = $('satMode')?.querySelector('option[value="sky"]');
+    if (skyOpt) skyOpt.textContent = LANG === 'fr'
+      ? `Visible dans le ciel (élév. ≥ ${elev}°)`
+      : `Visible in sky (elev. ≥ ${elev}°)`;
+  };
+  $('satMode').onchange = updateSatElevUi;
+  $('satMinElev').onchange = updateSatElevUi;
+  updateSatElevUi();
   $('locMode').value = cfg.locMode || 'city';
   updateLocModeUI();
 
@@ -1587,6 +1618,7 @@ $('save').onclick = async () => {
     spotlightDuration: Number($('spotlightDuration').value),
     scaleDir: +$('scaleDir').value,
     satMode: $('satMode').value,
+    satMinElev: Number($('satMinElev').value) || 30,
     locMode,
     notifEnabled: $('notifEnabled').checked,
     notifStart: $('notifStart').value || '09:00',
@@ -2363,9 +2395,9 @@ function drawRadar(frameTime){
   if (cfg.satMode !== 'off'){
     c.fillStyle = visibleSats.length ? 'rgba(56, 189, 248, 0.9)' : 'rgba(56, 189, 248, 0.45)';
     const satHud = cfg.satMode === 'night'
-      ? (isNightAtObserver(new Date(now)) ? t('hud_sat_night_on', { n: visibleSats.length }) : t('hud_sat_night_off'))
+      ? (isNightAtObserver(new Date(now)) ? t('hud_sat_night_on', { n: visibleSats.length, elev: cfg.satMinElev || 30 }) : t('hud_sat_night_off'))
       : cfg.satMode === 'sky'
-        ? t('hud_sat_sky', { n: visibleSats.length })
+        ? t('hud_sat_sky', { n: visibleSats.length, elev: cfg.satMinElev || 30 })
         : t('hud_sat_ground', { n: visibleSats.length, rad: cfg.radius });
     c.fillText(satHud, hudX, hudY + hudFont * 1.35);
   }
@@ -2888,7 +2920,7 @@ function checkAlertEntries(){
 
       const inSatDisc = cfg.satMode === 'ground'
         ? elevDeg > 0 && radarDistKm <= cfg.radius
-        : elevDeg >= 15;
+        : elevDeg >= (cfg.satMinElev || 30);
       if (inSatDisc) currentlyInSatDisc.add(s.id);
 
       let groundDistKm15 = Infinity;
@@ -3131,10 +3163,13 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
   if (prefixes.has("AFR")) prefixes.add("HOP");
 
   let routeInfo = null;
+  const extraCallsigns = new Set();
   for (const cs of candidates){
     try {
       const j = await getJSON(`${RELAY_URL}/adsbdb/v0/callsign/${encodeURIComponent(cs)}`);
       const fr = j?.response?.flightroute;
+      if (fr?.callsign_icao) extraCallsigns.add(fr.callsign_icao.trim().toUpperCase());
+      if (fr?.callsign) extraCallsigns.add(fr.callsign.trim().toUpperCase());
       if (fr?.origin?.latitude && fr?.destination?.latitude){
         if (fr.airline?.icao) prefixes.add(fr.airline.icao.toUpperCase());
         routeInfo = {
@@ -3151,12 +3186,22 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
       }
     } catch(e){}
   }
+
+  for (const ecs of extraCallsigns){
+    if (candidates.includes(ecs)) continue;
+    try {
+      const j = await getJSON(`${RELAY_URL}/v2/callsign/${encodeURIComponent(ecs)}`);
+      const exact = (j.ac || j.aircraft || []).find(a => typeof a.lat === "number" && typeof a.lon === "number");
+      if (exact) return exact;
+    } catch(e){}
+  }
+
   if (!routeInfo || !prefixes.size) return null;
 
   const distKm = km(routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon);
-  const points = distKm <= 750
+  const points = distKm <= 850
     ? [[(routeInfo.origLat + routeInfo.destLat) / 2, (routeInfo.origLon + routeInfo.destLon) / 2, Math.min(250, Math.max(60, distKm / 2 / 1.852 + 45))]]
-    : [[routeInfo.origLat, routeInfo.origLon, 220], [routeInfo.destLat, routeInfo.destLon, 220]];
+    : [[routeInfo.origLat, routeInfo.origLon, 250], [routeInfo.destLat, routeInfo.destLon, 250]];
 
   const seenHex = new Map();
   for (const [pLat, pLon, radNm] of points){
@@ -3177,7 +3222,7 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
     const cs = (a.flight || "").trim().toUpperCase();
     const dOrig = km(a.lat, a.lon, routeInfo.origLat, routeInfo.origLon);
     const dDest = km(a.lat, a.lon, routeInfo.destLat, routeInfo.destLon);
-    if (dOrig + dDest > distKm * 1.35 + 60) continue;
+    if (dOrig + dDest > distKm * 1.35 + 80) continue;
 
     const xtk = crossTrackKm(a.lat, a.lon, routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon);
     const nearAirport = dOrig < 35 || dDest < 35;
@@ -3187,11 +3232,11 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
       headingDiff = Math.abs(((a.track - legBearing + 540) % 360) - 180);
       if (!nearAirport && headingDiff > 65) continue;
     }
-    if (!nearAirport && xtk > 45) continue;
+    if (!nearAirport && xtk > 55) continue;
 
-    // En Europe, les vols dont le callsign ATC diffère du numéro commercial ont un suffixe alphanumérique (ex. AFR38TY)
+    const exactBonus = extraCallsigns.has(cs) ? -500 : 0;
     const isAlphanumericAtc = /^[A-Z]{3}\d+[A-Z]+$/.test(cs);
-    const penalty = isAlphanumericAtc ? 0 : 120;
+    const penalty = exactBonus + (isAlphanumericAtc ? 0 : 80);
     scored.push({ ac: a, score: penalty + xtk + headingDiff * 0.5 });
   }
   scored.sort((x, y) => x.score - y.score);
@@ -3199,20 +3244,22 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
   const unresolved = [];
   for (const { ac } of scored.slice(0, 15)){
     const cs = (ac.flight || "").trim().toUpperCase();
+    if (extraCallsigns.has(cs)) return ac;
     try {
       let rj = await getJSON(`${RELAY_URL}/api/0/route/${encodeURIComponent(cs)}/${ac.lat}/${ac.lon}`);
       if (Array.isArray(rj)) rj = rj[0];
       const codes = `${rj?._airport_codes_iata || ""} ${rj?._airport_codes_icao || ""}`.trim().toUpperCase();
       if (!codes || codes === "UNKNOWN"){
-        unresolved.push(ac);
+        // Pour un long-courrier (>1500 km), ne jamais deviner sans route confirmée
+        if (distKm <= 1500) unresolved.push(ac);
         continue;
       }
       const hasOrig = (routeInfo.origIata && codes.includes(routeInfo.origIata)) || (routeInfo.origIcao && codes.includes(routeInfo.origIcao));
       const hasDest = (routeInfo.destIata && codes.includes(routeInfo.destIata)) || (routeInfo.destIcao && codes.includes(routeInfo.destIcao));
       if (hasOrig && hasDest) return ac;
-      // Si la route est connue mais ne correspond pas (ex. CDG-EDI au lieu de CDG-LHR), on l'exclut !
+      // Sinon route connue mais différente (ex. CGK-ICN au lieu de CDG-ICN) -> rejeté !
     } catch(e){
-      unresolved.push(ac);
+      if (distKm <= 1500) unresolved.push(ac);
     }
   }
   return unresolved.length ? unresolved[0] : null;
