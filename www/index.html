@@ -53,6 +53,9 @@
   .modal-head h2 { font-size:18px; font-weight:600; }
   #card button.icon-close { background:none; color:#8f9bb3; font-size:20px; padding:4px 8px; line-height:1; }
   #card button.icon-close:hover { color:#fff; }
+  .modal-head-actions { display:flex; align-items:center; gap:6px; }
+  #helpGuideBtn { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; background:#1e2433; border:1px solid #2e384f; color:#b7ceff; font:700 14px system-ui,sans-serif; text-decoration:none; }
+  #helpGuideBtn:hover { background:#2a354d; color:#fff; border-color:#4b6291; }
 
   .tabs { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; background:#0a0c11; padding:4px; border-radius:10px; border:1px solid #222736; }
   #card button.tab { background:transparent; color:#8f9bb3; font-size:13px; font-weight:500; padding:8px 6px; border-radius:7px; transition:background .15s, color .15s; }
@@ -193,7 +196,10 @@
   <div id="card">
     <div class="modal-head">
       <h2 data-i18n="settings">Paramètres</h2>
-      <button id="close" type="button" class="icon-close" aria-label="Fermer" data-i18n-title="close">✕</button>
+      <div class="modal-head-actions">
+        <a id="helpGuideBtn" href="guide.html" target="_blank" rel="noopener" aria-label="Mode d'emploi" title="Mode d'emploi">?</a>
+        <button id="close" type="button" class="icon-close" aria-label="Fermer" data-i18n-title="close">✕</button>
+      </div>
     </div>
 
     <div class="tabs" role="tablist">
@@ -1638,6 +1644,7 @@ $('testNotif').onclick = async () => {
 /* Paramètres */
 function openSettings(){
   setTab('pos');
+  if ($('helpGuideBtn')) $('helpGuideBtn').href = 'guide.html?lang=' + encodeURIComponent(LANG);
   fillSettingsForm();
   $('settings').classList.add('open');
   pullRemoteConfig(cfg.ntfyTopic, false)

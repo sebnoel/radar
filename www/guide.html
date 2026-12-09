@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Flight Display — Mode d'emploi</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root {
+    --bg: #070a10;
+    --card: #111622;
+    --border: #20293d;
+    --text: #e6ecf7;
+    --muted: #98a4be;
+    --accent: #3b82f6;
+    --green: #35e06b;
+    --orange: #ff9500;
+    --red: #ff3b30;
+    --cyan: #38bdf8;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: max(16px, var(--sat)) 16px max(40px, var(--sab));
+  }
+  .wrap { max-width: 780px; margin: 0 auto; }
+  header.top {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 0 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-badge {
+    width: 34px; height: 34px; border-radius: 9px; background: #123820;
+    border: 1px solid rgba(90,255,130,.45); display: flex; align-items: center; justify-content: center;
+    color: var(--green); font-weight: 700; font-size: 16px;
+  }
+  h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
+  .subtitle { font-size: 13px; color: var(--muted); }
+  .top-actions { display: flex; gap: 8px; align-items: center; }
+  .btn-pill {
+    background: #182032; border: 1px solid var(--border); color: var(--text);
+    padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500;
+    text-decoration: none; cursor: pointer;
+  }
+  .btn-pill:hover { background: #222d44; border-color: #364769; }
+
+  nav.toc {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px 20px; margin-bottom: 28px;
+  }
+  nav.toc h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 10px; }
+  nav.toc ol { padding-left: 20px; display: grid; gap: 6px; }
+  nav.toc a { color: #9fc0ff; text-decoration: none; font-weight: 500; }
+  nav.toc a:hover { text-decoration: underline; }
+
+  section {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 22px 20px; margin-bottom: 20px; scroll-margin-top: 16px;
+  }
+  section h2 { font-size: 18px; font-weight: 700; margin-bottom: 10px; color: #fff; display: flex; align-items: center; gap: 8px; }
+  section h3 { font-size: 15px; font-weight: 600; margin: 16px 0 6px; color: #cfe0ff; }
+  p { margin-bottom: 10px; color: #d5deef; }
+  ul, ol.steps { padding-left: 20px; margin-bottom: 10px; display: grid; gap: 6px; }
+  li { color: #d5deef; }
+  strong { color: #fff; }
+  code {
+    font: 13px ui-monospace, Menlo, Consolas, monospace;
+    background: #0a0d14; border: 1px solid #222b3f; color: #9fc0ff;
+    padding: 2px 6px; border-radius: 6px;
+  }
+
+  .shot {
+    margin: 16px 0; background: #070a10; border: 1px solid #232d42;
+    border-radius: 12px; padding: 12px; overflow: hidden;
+  }
+  .shot svg { width: 100%; height: auto; display: block; border-radius: 8px; }
+  .shot figcaption { font-size: 12px; color: var(--muted); text-align: center; margin-top: 8px; }
+
+  .legend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 12px; }
+  .legend-item {
+    background: #0b0f18; border: 1px solid #1e2638; border-radius: 10px; padding: 10px 12px;
+    display: flex; align-items: flex-start; gap: 10px; font-size: 13px;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; margin-top: 4px; }
+
+  .tip {
+    background: rgba(28, 79, 214, 0.14); border: 1px solid rgba(59, 130, 246, 0.35);
+    border-radius: 10px; padding: 11px 14px; font-size: 13px; color: #cfe0ff; margin-top: 12px;
+  }
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="brand-badge">✈</div>
+      <div>
+        <h1 data-fr="Flight Display — Mode d'emploi" data-en="Flight Display — User Guide">Flight Display — Mode d'emploi</h1>
+        <div class="subtitle" data-fr="Radar aérien, satellites & tableau matriciel LED" data-en="Live aircraft radar, satellites & LED matrix board">Radar aérien, satellites & tableau matriciel LED</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="langToggle" type="button" class="btn-pill">EN</button>
+      <a href="index.html" class="btn-pill" data-fr="← Retour à l'app" data-en="← Back to app">← Retour à l'app</a>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <h2 data-fr="Table des matières" data-en="Table of Contents">Table des matières</h2>
+    <ol>
+      <li><a href="#sec-radar" data-fr="La vue Radar & les gestes de navigation" data-en="Radar view & navigation gestures">La vue Radar & les gestes de navigation</a></li>
+      <li><a href="#sec-led" data-fr="L'écran LED matriciel (128 × 72)" data-en="The LED matrix board (128 × 72)">L'écran LED matriciel (128 × 72)</a></li>
+      <li><a href="#sec-auto" data-fr="Bascules automatiques & bouton Épingler (Pin)" data-en="Automatic switching & Pin button">Bascules automatiques & bouton Épingler (Pin)</a></li>
+      <li><a href="#sec-track" data-fr="Suivre un vol en direct ou en position estimée" data-en="Track a flight live or via estimated position">Suivre un vol en direct ou en position estimée</a></li>
+      <li><a href="#sec-alerts" data-fr="Alertes zénith & synchronisation PC ↔ Mobile" data-en="Zenith alerts & PC ↔ Mobile sync">Alertes zénith & synchronisation PC ↔ Mobile</a></li>
+      <li><a href="#sec-settings" data-fr="Guide des réglages (Position, Alertes, Radar)" data-en="Settings guide (Location, Alerts, Radar)">Guide des réglages (Position, Alertes, Radar)</a></li>
+    </ol>
+  </nav>
+
+  <!-- 1. VUE RADAR -->
+  <section id="sec-radar">
+    <h2 data-fr="1. La vue Radar & les gestes de navigation" data-en="1. Radar view & navigation gestures">1. La vue Radar & les gestes de navigation</h2>
+    <p data-fr="Au démarrage, l'application s'ouvre sur le disque radar centré sur votre position (repère lumineux central). Chaque anneau représente un quart du rayon configuré." data-en="At startup, the app opens on the radar scope centered on your location (bright center dot). Each ring represents a quarter of your configured radius.">Au démarrage, l'application s'ouvre sur le disque radar centré sur votre position (repère lumineux central). Chaque anneau représente un quart du rayon configuré.</p>
+
+    <figure class="shot">
+      <svg viewBox="0 0 640 320" xmlns="http://www.w3.org/2000/svg">
+        <rect width="640" height="320" fill="#020b06"/>
+        <!-- Pill top left -->
+        <rect x="16" y="14" width="112" height="28" rx="14" fill="#441014" stroke="#ff453a"/>
+        <text x="30" y="32" fill="#ffb4b4" font-family="system-ui,sans-serif" font-size="12" font-weight="600">🔍 KLM897  ✕</text>
+        <!-- Gear top right -->
+        <text x="606" y="34" fill="#8fa399" font-size="20">⚙</text>
+        <!-- HUD text -->
+        <text x="16" y="62" fill="#5aff82" font-family="monospace" font-size="11">4 avions · 30 km · alerte 5 km</text>
+        <text x="16" y="78" fill="#38bdf8" font-family="monospace" font-size="11">Satellites : 1 visible (nuit · élév. ≥ 30°)</text>
+        <!-- Radar circles -->
+        <circle cx="320" cy="165" r="128" fill="#072b14" stroke="#5aff82" stroke-opacity="0.55" stroke-width="1.5"/>
+        <circle cx="320" cy="165" r="96" fill="none" stroke="#5aff82" stroke-opacity="0.4"/>
+        <circle cx="320" cy="165" r="64" fill="none" stroke="#5aff82" stroke-opacity="0.4"/>
+        <circle cx="320" cy="165" r="32" fill="none" stroke="#5aff82" stroke-opacity="0.4"/>
+        <line x1="192" y1="165" x2="448" y2="165" stroke="#5aff82" stroke-opacity="0.35"/>
+        <line x1="320" y1="37" x2="320" y2="293" stroke="#5aff82" stroke-opacity="0.35"/>
+        <!-- Alert zone -->
+        <circle cx="320" cy="165" r="24" fill="rgba(255,190,60,0.12)" stroke="#ffbe3c" stroke-dasharray="4 3"/>
+        <circle cx="320" cy="165" r="4" fill="#f4ffd0"/>
+        <!-- Normal plane (yellow) -->
+        <polygon points="260,112 265,125 260,122 255,125" fill="#d6ff3a"/>
+        <text x="270" y="118" fill="#e8ffe0" font-family="monospace" font-size="11">AFR1234</text>
+        <text x="270" y="130" fill="#5aff82" font-family="monospace" font-size="9">Paris → Nice</text>
+        <!-- Alert plane (orange) -->
+        <circle cx="336" cy="152" r="14" fill="rgba(255,149,0,0.22)" stroke="#ff9500" stroke-width="1.5"/>
+        <polygon points="336,145 341,158 336,155 331,158" fill="#ff9500"/>
+        <text x="353" y="150" fill="#ffaa33" font-family="monospace" font-size="11">BAW304</text>
+        <text x="353" y="162" fill="#ffaa33" font-family="monospace" font-size="9">FL340</text>
+        <!-- Satellite (cyan) -->
+        <rect x="242" y="210" width="14" height="6" fill="#38bdf8" stroke="#e0f2fe" stroke-width="0.8"/>
+        <text x="262" y="214" fill="#bae6fd" font-family="monospace" font-size="10">ISS (ZARYA)</text>
+        <text x="262" y="225" fill="#38bdf8" font-family="monospace" font-size="9">418 km · élév. 54°</text>
+        <!-- Bottom buttons -->
+        <circle cx="34" cy="288" r="16" fill="#121620" stroke="#455066"/>
+        <text x="28" y="293" fill="#cfd6e6" font-size="14">📌</text>
+        <rect x="276" y="276" width="88" height="26" rx="13" fill="#0a2012" stroke="#5aff82"/>
+        <text x="292" y="293" fill="#e8ffe0" font-family="system-ui,sans-serif" font-size="11">Recentrer</text>
+        <circle cx="606" cy="288" r="16" fill="#0a2012" stroke="#5aff82" stroke-opacity="0.5"/>
+        <text x="599" y="293" fill="#e8ffe0" font-size="14">🧭</text>
+      </svg>
+      <figcaption data-fr="Aperçu annoté de la vue Radar : pilule de suivi en haut à gauche, zone d'alerte orange au centre, avions et satellites en temps réel." data-en="Annotated Radar view: flight-tracking pill at top-left, orange alert zone at center, live aircraft and satellites.">Aperçu annoté de la vue Radar : pilule de suivi en haut à gauche, zone d'alerte orange au centre, avions et satellites en temps réel.</figcaption>
+    </figure>
+
+    <div class="legend-grid">
+      <div class="legend-item"><span class="dot" style="background:#d6ff3a"></span><div><strong data-fr="Avion jaune" data-en="Yellow aircraft">Avion jaune</strong><br><span data-fr="Vol détecté dans votre rayon radar." data-en="Flight detected within your radar radius.">Vol détecté dans votre rayon radar.</span></div></div>
+      <div class="legend-item"><span class="dot" style="background:#ff9500"></span><div><strong data-fr="Avion orange" data-en="Orange aircraft">Avion orange</strong><br><span data-fr="Appareil entrant dans votre zone d'alerte zénith." data-en="Aircraft entering your zenith alert zone.">Appareil entrant dans votre zone d'alerte zénith.</span></div></div>
+      <div class="legend-item"><span class="dot" style="background:#ff3b30"></span><div><strong data-fr="Avion rouge" data-en="Red aircraft">Avion rouge</strong><br><span data-fr="Vol suivi manuellement (en direct ou estimé)." data-en="Manually tracked flight (live or estimated).">Vol suivi manuellement (en direct ou estimé).</span></div></div>
+      <div class="legend-item"><span class="dot" style="background:#38bdf8"></span><div><strong data-fr="Satellite bleu" data-en="Blue satellite">Satellite bleu</strong><br><span data-fr="Satellite visible au-dessus de votre horizon." data-en="Satellite visible above your horizon.">Satellite visible au-dessus de votre horizon.</span></div></div>
+    </div>
+
+    <h3>Gestes et boutons sur le Radar</h3>
+    <ul>
+      <li data-fr="<strong>Toucher un avion ou un satellite :</strong> ouvre immédiatement sa fiche détaillée sur l'écran LED." data-en="<strong>Tap an aircraft or satellite:</strong> immediately opens its live telemetry card on the LED board."><strong>Toucher un avion ou un satellite :</strong> ouvre immédiatement sa fiche détaillée sur l'écran LED.</li>
+      <li data-fr="<strong>Toucher le fond du radar :</strong> bascule manuellement vers l'écran LED." data-en="<strong>Tap empty radar background:</strong> manually switches to the LED board."><strong>Toucher le fond du radar :</strong> bascule manuellement vers l'écran LED.</li>
+      <li data-fr="<strong>Glisser / Pincer (ou molette sur PC) :</strong> déplace la carte librement et ajuste le rayon de 5 à 200 km. Le bouton vert <strong>Recentrer</strong> apparaît en bas pour revenir instantanément sur votre position." data-en="<strong>Drag / Pinch (or mouse wheel on PC):</strong> pans the map freely and adjusts radius from 5 to 200 km. The green <strong>Recenter</strong> pill appears at the bottom to snap back to your location."><strong>Glisser / Pincer (ou molette sur PC) :</strong> déplace la carte librement et ajuste le rayon de 5 à 200 km. Le bouton vert <strong>Recentrer</strong> apparaît en bas pour revenir instantanément sur votre position.</li>
+      <li data-fr="<strong>Boussole (🧭 en bas à droite) :</strong> oriente le disque radar selon le cap réel de votre téléphone (Nord fixe par défaut)." data-en="<strong>Compass (🧭 bottom-right):</strong> rotates the radar scope to match your phone's real heading (North-up by default)."><strong>Boussole (🧭 en bas à droite) :</strong> oriente le disque radar selon le cap réel de votre téléphone (Nord fixe par défaut).</li>
+    </ul>
+  </section>
+
+  <!-- 2. ECRAN LED -->
+  <section id="sec-led">
+    <h2 data-fr="2. L'écran LED matriciel (128 × 72)" data-en="2. The LED matrix board (128 × 72)">2. L'écran LED matriciel (128 × 72)</h2>
+    <p data-fr="Inspiré des panneaux d'affichage aéroportuaires, l'écran LED affiche les données essentielles d'un vol ou d'un satellite avec une lisibilité maximale." data-en="Inspired by airport departure boards, the LED screen displays essential flight or satellite telemetry with maximum legibility.">Inspiré des panneaux d'affichage aéroportuaires, l'écran LED affiche les données essentielles d'un vol ou d'un satellite avec une lisibilité maximale.</p>
+
+    <figure class="shot">
+      <svg viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg">
+        <rect width="640" height="270" fill="#05060a"/>
+        <!-- Orange alert border -->
+        <rect x="6" y="6" width="628" height="258" fill="none" stroke="#875019" stroke-width="4" stroke-dasharray="4 3"/>
+        <!-- Airline Logo -->
+        <rect x="24" y="20" width="110" height="110" rx="8" fill="#00a1de"/>
+        <text x="79" y="84" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="34" font-weight="700">KL</text>
+        <!-- Text lines -->
+        <text x="156" y="44" fill="#f4f7ff" font-family="monospace" font-size="22" font-weight="700">KLM</text>
+        <text x="156" y="76" fill="#f4f7ff" font-family="monospace" font-size="22" font-weight="700">KLM897</text>
+        <!-- Progress bar -->
+        <rect x="156" y="90" width="440" height="7" fill="#133820"/>
+        <rect x="156" y="90" width="275" height="7" fill="#35e06b"/>
+        <text x="156" y="124" fill="#f4f7ff" font-family="monospace" font-size="22" font-weight="700">AMS -&gt; PEK</text>
+        <text x="24" y="164" fill="#f4f7ff" font-family="monospace" font-size="21">Boeing 787-9</text>
+        <text x="24" y="202" fill="#f4f7ff" font-family="monospace" font-size="21">Alt FL370</text>
+        <text x="606" y="202" text-anchor="end" fill="#f4f7ff" font-family="monospace" font-size="21">ETA 09:37</text>
+        <text x="24" y="240" fill="#f4f7ff" font-family="monospace" font-size="21">2915km to go</text>
+      </svg>
+      <figcaption data-fr="Lecture de l'écran LED : logo compagnie, nom, indicatif ATC, barre de progression du trajet, itinéraire, modèle d'appareil, altitude, heure d'arrivée estimée (ETA) et distance restante." data-en="LED board layout: airline logo, name, ATC callsign, route progress bar, origin → destination, aircraft model, altitude, estimated arrival time (ETA), and remaining distance.">Lecture de l'écran LED : logo compagnie, nom, indicatif ATC, barre de progression du trajet, itinéraire, modèle d'appareil, altitude, heure d'arrivée estimée (ETA) et distance restante.</figcaption>
+    </figure>
+
+    <ul>
+      <li data-fr="<strong>Cadre ambré :</strong> apparaît automatiquement autour de l'écran LED lorsqu'un appareil traverse votre zone d'alerte zénith." data-en="<strong>Amber border:</strong> automatically frames the LED board when an aircraft crosses your zenith alert zone."><strong>Cadre ambré :</strong> apparaît automatiquement autour de l'écran LED lorsqu'un appareil traverse votre zone d'alerte zénith.</li>
+      <li data-fr="<strong>Satellites (bleu cyan) :</strong> affiche la catégorie (ISS, Starlink, Galileo…), le numéro NORAD, l'altitude orbitale, l'élévation en degrés et le compte à rebours avant disparition sous l'horizon (<code>LOS</code>)." data-en="<strong>Satellites (cyan blue):</strong> shows category (ISS, Starlink, Galileo…), NORAD ID, orbital altitude, elevation angle, and countdown to Loss of Signal (<code>LOS</code>)."><strong>Satellites (bleu cyan) :</strong> affiche la catégorie (ISS, Starlink, Galileo…), le numéro NORAD, l'altitude orbitale, l'élévation en degrés et le compte à rebours avant disparition sous l'horizon (<code>LOS</code>).</li>
+      <li data-fr="<strong>Retour au Radar :</strong> touchez simplement l'écran LED (ou appuyez sur <code>Échap</code> sur ordinateur)." data-en="<strong>Back to Radar:</strong> simply tap anywhere on the LED screen (or press <code>Esc</code> on desktop)."><strong>Retour au Radar :</strong> touchez simplement l'écran LED (ou appuyez sur <code>Échap</code> sur ordinateur).</li>
+    </ul>
+  </section>
+
+  <!-- 3. BASCULES AUTO & PIN -->
+  <section id="sec-auto">
+    <h2 data-fr="3. Bascules automatiques & bouton Épingler (Pin)" data-en="3. Automatic switching & Pin button">3. Bascules automatiques & bouton Épingler (Pin)</h2>
+    <ul>
+      <li data-fr="<strong>Passage automatique sur LED :</strong> dès qu'un avion ou un satellite entre dans votre disque radar, l'écran bascule automatiquement sur sa fiche LED pendant la durée définie (5 s par défaut, jusqu'à 5 appareils à la suite), puis revient au radar en le surlignant d'un halo rouge (ou orange en zone d'alerte)." data-en="<strong>Automatic LED spotlight:</strong> whenever an aircraft or satellite enters your radar disc, the screen switches to its LED card for the configured duration (5s default, queued up to 5 objects), then returns to the radar highlighting it with a red (or orange alert) halo."><strong>Passage automatique sur LED :</strong> dès qu'un avion ou un satellite entre dans votre disque radar, l'écran bascule automatiquement sur sa fiche LED pendant la durée définie (5 s par défaut, jusqu'à 5 appareils à la suite), puis revient au radar en le surlignant d'un halo rouge (ou orange en zone d'alerte).</li>
+      <li data-fr="<strong>Bouton Punaise (📌 en bas à gauche) :</strong> fige la vue actuelle. Sur le Radar, il bloque les bascules automatiques vers le LED. Sur le LED, il verrouille indéfiniment l'appareil affiché (sans rotation ni retour automatique au radar) jusqu'à ce que vous appuyiez à nouveau sur la punaise." data-en="<strong>Pin button (📌 bottom-left):</strong> freezes the current view. On Radar, it blocks automatic switches to LED. On LED, it locks the displayed aircraft indefinitely (no rotation or auto-return to radar) until unpinned."><strong>Bouton Punaise (📌 en bas à gauche) :</strong> fige la vue actuelle. Sur le Radar, il bloque les bascules automatiques vers le LED. Sur le LED, il verrouille indéfiniment l'appareil affiché (sans rotation ni retour automatique au radar) jusqu'à ce que vous appuyiez à nouveau sur la punaise.</li>
+    </ul>
+  </section>
+
+  <!-- 4. SUIVRE UN VOL -->
+  <section id="sec-track">
+    <h2 data-fr="4. Suivre un vol en direct ou en position estimée" data-en="4. Track a flight live or via estimated position">4. Suivre un vol en direct ou en position estimée</h2>
+    <p data-fr="Appuyez sur la pilule <strong>Suivre / Track</strong> en haut à gauche pour rechercher n'importe quel vol commercial (code IATA comme <code>AF338</code> / <code>KL897</code> ou indicatif ATC comme <code>AFR338</code> / <code>FIN73</code>)." data-en="Tap the <strong>Track</strong> pill at top-left to search for any commercial flight (IATA code like <code>AF338</code> / <code>KL897</code> or ATC callsign like <code>AFR338</code> / <code>FIN73</code>).">Appuyez sur la pilule <strong>Suivre / Track</strong> en haut à gauche pour rechercher n'importe quel vol commercial (code IATA comme <code>AF338</code> / <code>KL897</code> ou indicatif ATC comme <code>AFR338</code> / <code>FIN73</code>).</p>
+
+    <ol class="steps">
+      <li data-fr="<strong>Vol capté en direct :</strong> l'application affiche l'altitude et la distance, puis propose <strong>Centrer le radar</strong> (suit l'avion en rouge en continu) ou <strong>Afficher sur LED</strong> (verrouille l'écran LED sur ce vol tant qu'il est en l'air)." data-en="<strong>Live transponder found:</strong> the app shows altitude and distance, offering <strong>Center Radar</strong> (continuously tracks the red aircraft) or <strong>Show on LED</strong> (locks the LED board on this flight while airborne)."><strong>Vol capté en direct :</strong> l'application affiche l'altitude et la distance, puis propose <strong>Centrer le radar</strong> (suit l'avion en rouge en continu) ou <strong>Afficher sur LED</strong> (verrouille l'écran LED sur ce vol tant qu'il est en l'air).</li>
+      <li data-fr="<strong>Vol hors couverture ADS-B (océan, pôle, Asie centrale) :</strong> si l'itinéraire est identifié mais qu'aucune antenne terrestre ne capte l'avion, cliquez sur <strong>Suivre en position estimée</strong>. L'avion progresse le long de sa route et bascule automatiquement sur le signal réel dès qu'une antenne le capte." data-en="<strong>Flight outside ADS-B coverage (ocean, polar, Central Asia):</strong> if the route is identified but no ground receiver sees the aircraft, tap <strong>Track estimated position</strong>. The aircraft advances along its route and automatically switches to live telemetry as soon as a receiver picks it up."><strong>Vol hors couverture ADS-B (océan, pôle, Asie centrale) :</strong> si l'itinéraire est identifié mais qu'aucune antenne terrestre ne capte l'avion, cliquez sur <strong>Suivre en position estimée</strong>. L'avion progresse le long de sa route et bascule automatiquement sur le signal réel dès qu'une antenne le capte.</li>
+      <li data-fr="<strong>Interactions pendant un suivi :</strong> sur le Radar, toucher l'avion rouge verrouille sa vue LED ; toucher l'écran LED ramène au Radar ; toucher un autre avion jaune affiche un aperçu temporaire avant de revenir au vol suivi. Appuyez sur la croix <strong>✕</strong> de la pilule rouge en haut à gauche pour arrêter le suivi." data-en="<strong>Interactions while tracking:</strong> on Radar, tapping the red aircraft locks its LED view; tapping the LED screen returns to Radar; tapping another yellow aircraft shows a brief preview before returning to the tracked flight. Tap <strong>✕</strong> on the top-left red pill to stop tracking."><strong>Interactions pendant un suivi :</strong> sur le Radar, toucher l'avion rouge verrouille sa vue LED ; toucher l'écran LED ramène au Radar ; toucher un autre avion jaune affiche un aperçu temporaire avant de revenir au vol suivi. Appuyez sur la croix <strong>✕</strong> de la pilule rouge en haut à gauche pour arrêter le suivi.</li>
+    </ol>
+  </section>
+
+  <!-- 5. ALERTES & SYNCHRO -->
+  <section id="sec-alerts">
+    <h2 data-fr="5. Alertes zénith & synchronisation PC ↔ Mobile" data-en="5. Zenith alerts & PC ↔ Mobile sync">5. Alertes zénith & synchronisation PC ↔ Mobile</h2>
+    <ul>
+      <li data-fr="<strong>Alertes zénith :</strong> activez les notifications dans <strong>Paramètres → Alertes</strong> et définissez votre rayon d'alerte (ex. 5 km) ainsi que votre plage horaire. Vous recevez une notification push dès qu'un avion ou un satellite s'approche à moins de 15 secondes de votre verticale — même lorsque vous suivez un autre vol à l'autre bout du monde." data-en="<strong>Zenith alerts:</strong> enable notifications in <strong>Settings → Alerts</strong> and set your alert radius (e.g. 5 km) and active hours. You receive a push notification 15 seconds before an aircraft or satellite passes overhead — even while tracking another flight across the globe."><strong>Alertes zénith :</strong> activez les notifications dans <strong>Paramètres → Alertes</strong> et définissez votre rayon d'alerte (ex. 5 km) ainsi que votre plage horaire. Vous recevez une notification push dès qu'un avion ou un satellite s'approche à moins de 15 secondes de votre verticale — même lorsque vous suivez un autre vol à l'autre bout du monde.</li>
+      <li data-fr="<strong>Synchronisation multi-appareils :</strong> chaque profil possède un code unique (<code>radar-xxxxxxxx</code>). Copiez le lien de synchro ou saisissez ce code sur un autre appareil pour partager instantanément votre position, vos réglages et vos alertes." data-en="<strong>Multi-device sync:</strong> every profile has a unique code (<code>radar-xxxxxxxx</code>). Copy the sync link or enter this code on another device to share your location, settings, and alerts."><strong>Synchronisation multi-appareils :</strong> chaque profil possède un code unique (<code>radar-xxxxxxxx</code>). Copiez le lien de synchro ou saisissez ce code sur un autre appareil pour partager instantanément votre position, vos réglages et vos alertes.</li>
+    </ul>
+  </section>
+
+  <!-- 6. REGLAGES -->
+  <section id="sec-settings">
+    <h2 data-fr="6. Guide des réglages (⚙)" data-en="6. Settings guide (⚙)">6. Guide des réglages (⚙)</h2>
+    <ul>
+      <li data-fr="<strong>Onglet Position :</strong> choisissez entre le suivi GPS continu en déplacement, la position GPS ponctuelle ou une ville fixe, ainsi que le rayon radar (1 à 200 km) et la cadence de rafraîchissement." data-en="<strong>Location tab:</strong> choose continuous GPS follow while traveling, one-time GPS fix, or a fixed city, plus radar radius (1–200 km) and refresh interval."><strong>Onglet Position :</strong> choisissez entre le suivi GPS continu en déplacement, la position GPS ponctuelle ou une ville fixe, ainsi que le rayon radar (1 à 200 km) et la cadence de rafraîchissement.</li>
+      <li data-fr="<strong>Onglet Alertes :</strong> configure le rayon de détection zénith, les horaires silencieux, l'envoi d'une notification de test et le code de profil." data-en="<strong>Alerts tab:</strong> configures zenith detection radius, quiet hours, test notification, and profile sync code."><strong>Onglet Alertes :</strong> configure le rayon de détection zénith, les horaires silencieux, l'envoi d'une notification de test et le code de profil.</li>
+      <li data-fr="<strong>Onglet Radar :</strong> personnalise les deux lignes d'information affichées sous chaque avion (itinéraire, altitude, vitesse, taux de montée, distance), le fond de carte et son contraste, le mode d'affichage des satellites (nuit uniquement, ciel, trace au sol, désactivé) et la durée d'affichage automatique LED." data-en="<strong>Radar tab:</strong> customizes the two data lines shown next to each aircraft (route, altitude, speed, vertical rate, distance), map background and contrast, satellite display mode (night only, sky, ground track, off), and automatic LED spotlight duration."><strong>Onglet Radar :</strong> personnalise les deux lignes d'information affichées sous chaque avion (itinéraire, altitude, vitesse, taux de montée, distance), le fond de carte et son contraste, le mode d'affichage des satellites (nuit uniquement, ciel, trace au sol, désactivé) et la durée d'affichage automatique LED.</li>
+    </ul>
+    <div class="tip" data-fr="Astuce : double-cliquez ou double-touchez n'importe où sur l'écran LED ou le Radar pour basculer en mode plein écran." data-en="Tip: double-click or double-tap anywhere on the LED board or Radar to toggle fullscreen mode.">Astuce : double-cliquez ou double-touchez n'importe où sur l'écran LED ou le Radar pour basculer en mode plein écran.</div>
+  </section>
+
+  <footer>Flight Display · Documentation intégrée</footer>
+</div>
+
+<script>
+let lang = (new URLSearchParams(location.search).get('lang') || navigator.language || 'fr').toLowerCase().startsWith('en') ? 'en' : 'fr';
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.getElementById('langToggle').textContent = lang === 'fr' ? 'EN' : 'FR';
+  document.querySelectorAll('[data-' + lang + ']').forEach(el => {
+    el.innerHTML = el.getAttribute('data-' + lang);
+  });
+}
+document.getElementById('langToggle').onclick = () => {
+  lang = lang === 'fr' ? 'en' : 'fr';
+  applyLang();
+};
+applyLang();
+</script>
+</body>
+</html>
