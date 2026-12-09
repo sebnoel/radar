@@ -747,8 +747,7 @@ async function fetchPlanesAt(cLat, cLon, radiusKm){
   const nm = Math.min(250, Math.max(2, radiusKm / 1.852)).toFixed(1);
   const errs = [];
   const sources = [
-    ['adsb.lol',      `${RELAY_URL}/v2/point/${cLat.toFixed(4)}/${cLon.toFixed(4)}/${nm}`],
-    ['airplanes.live',`https://api.airplanes.live/v2/point/${cLat.toFixed(4)}/${cLon.toFixed(4)}/${nm}`]
+    ['adsb.lol', `${RELAY_URL}/v2/point/${cLat.toFixed(4)}/${cLon.toFixed(4)}/${nm}`]
   ];
   for (const [name,u] of sources){
     try { const j = await getJSON(u); return { source:name, aircraft:j.ac || j.aircraft || [] }; }
@@ -839,8 +838,7 @@ async function fetchFollow(){
 
   if (!ac){
     const urls = [
-      `${RELAY_URL}/v2/callsign/${encodeURIComponent(cs)}`,
-      `https://api.airplanes.live/v2/callsign/${encodeURIComponent(cs)}`
+      `${RELAY_URL}/v2/callsign/${encodeURIComponent(cs)}`
     ];
     for (const u of urls){
       try {
@@ -3108,6 +3106,118 @@ function disableWebGpsAlertsOnPageExit(){
 addEventListener('pagehide', disableWebGpsAlertsOnPageExit);
 
 /* ============ Recherche & Validation d'un vol ============ */
+function bearingDeg(lat1, lon1, lat2, lon2){
+  const r = Math.PI / 180;
+  const dLon = (lon2 - lon1) * r;
+  const y = Math.sin(dLon) * Math.cos(lat2 * r);
+  const x = Math.cos(lat1 * r) * Math.sin(lat2 * r) - Math.sin(lat1 * r) * Math.cos(lat2 * r) * Math.cos(dLon);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+
+function crossTrackKm(lat, lon, lat1, lon1, lat2, lon2){
+  const R = 6371, r = Math.PI / 180;
+  const d13 = km(lat1, lon1, lat, lon) / R;
+  const t13 = bearingDeg(lat1, lon1, lat, lon) * r;
+  const t12 = bearingDeg(lat1, lon1, lat2, lon2) * r;
+  return Math.abs(Math.asin(Math.sin(d13) * Math.sin(t13 - t12)) * R);
+}
+
+async function resolveCommercialFlightViaAdsbLol(rawInput, candidates){
+  const prefixes = new Set();
+  for (const c of candidates){
+    const m = c.match(/^([A-Z]{3})/);
+    if (m) prefixes.add(m[1]);
+  }
+  if (prefixes.has("AFR")) prefixes.add("HOP");
+
+  let routeInfo = null;
+  for (const cs of candidates){
+    try {
+      const j = await getJSON(`${RELAY_URL}/adsbdb/v0/callsign/${encodeURIComponent(cs)}`);
+      const fr = j?.response?.flightroute;
+      if (fr?.origin?.latitude && fr?.destination?.latitude){
+        if (fr.airline?.icao) prefixes.add(fr.airline.icao.toUpperCase());
+        routeInfo = {
+          origIata: (fr.origin.iata_code || "").toUpperCase(),
+          destIata: (fr.destination.iata_code || "").toUpperCase(),
+          origIcao: (fr.origin.icao_code || "").toUpperCase(),
+          destIcao: (fr.destination.icao_code || "").toUpperCase(),
+          origLat: fr.origin.latitude,
+          origLon: fr.origin.longitude,
+          destLat: fr.destination.latitude,
+          destLon: fr.destination.longitude
+        };
+        break;
+      }
+    } catch(e){}
+  }
+  if (!routeInfo || !prefixes.size) return null;
+
+  const distKm = km(routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon);
+  const points = distKm <= 750
+    ? [[(routeInfo.origLat + routeInfo.destLat) / 2, (routeInfo.origLon + routeInfo.destLon) / 2, Math.min(250, Math.max(60, distKm / 2 / 1.852 + 45))]]
+    : [[routeInfo.origLat, routeInfo.origLon, 220], [routeInfo.destLat, routeInfo.destLon, 220]];
+
+  const seenHex = new Map();
+  for (const [pLat, pLon, radNm] of points){
+    try {
+      const area = await getJSON(`${RELAY_URL}/v2/point/${pLat.toFixed(4)}/${pLon.toFixed(4)}/${Number(radNm).toFixed(0)}`);
+      for (const a of (area.ac || area.aircraft || [])){
+        if (typeof a.lat !== "number" || typeof a.lon !== "number") continue;
+        const fl = (a.flight || "").trim().toUpperCase();
+        if (!prefixes.has(fl.slice(0, 3))) continue;
+        seenHex.set(a.hex || fl, a);
+      }
+    } catch(e){}
+  }
+
+  const expectedBearing = bearingDeg(routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon);
+  const scored = [];
+  for (const a of seenHex.values()){
+    const cs = (a.flight || "").trim().toUpperCase();
+    const dOrig = km(a.lat, a.lon, routeInfo.origLat, routeInfo.origLon);
+    const dDest = km(a.lat, a.lon, routeInfo.destLat, routeInfo.destLon);
+    if (dOrig + dDest > distKm * 1.35 + 60) continue;
+
+    const xtk = crossTrackKm(a.lat, a.lon, routeInfo.origLat, routeInfo.origLon, routeInfo.destLat, routeInfo.destLon);
+    const nearAirport = dOrig < 35 || dDest < 35;
+    let headingDiff = 0;
+    if (typeof a.track === "number"){
+      const legBearing = dOrig > 25 ? bearingDeg(a.lat, a.lon, routeInfo.destLat, routeInfo.destLon) : expectedBearing;
+      headingDiff = Math.abs(((a.track - legBearing + 540) % 360) - 180);
+      if (!nearAirport && headingDiff > 65) continue;
+    }
+    if (!nearAirport && xtk > 45) continue;
+
+    // En Europe, les vols dont le callsign ATC diffère du numéro commercial ont un suffixe alphanumérique (ex. AFR38TY)
+    const isAlphanumericAtc = /^[A-Z]{3}\d+[A-Z]+$/.test(cs);
+    const penalty = isAlphanumericAtc ? 0 : 120;
+    scored.push({ ac: a, score: penalty + xtk + headingDiff * 0.5 });
+  }
+  scored.sort((x, y) => x.score - y.score);
+
+  const unresolved = [];
+  for (const { ac } of scored.slice(0, 15)){
+    const cs = (ac.flight || "").trim().toUpperCase();
+    try {
+      let rj = await getJSON(`${RELAY_URL}/api/0/route/${encodeURIComponent(cs)}/${ac.lat}/${ac.lon}`);
+      if (Array.isArray(rj)) rj = rj[0];
+      const codes = `${rj?._airport_codes_iata || ""} ${rj?._airport_codes_icao || ""}`.trim().toUpperCase();
+      if (!codes || codes === "UNKNOWN"){
+        unresolved.push(ac);
+        continue;
+      }
+      const hasOrig = (routeInfo.origIata && codes.includes(routeInfo.origIata)) || (routeInfo.origIcao && codes.includes(routeInfo.origIcao));
+      const hasDest = (routeInfo.destIata && codes.includes(routeInfo.destIata)) || (routeInfo.destIcao && codes.includes(routeInfo.destIcao));
+      if (hasOrig && hasDest) return ac;
+      // Si la route est connue mais ne correspond pas (ex. CDG-EDI au lieu de CDG-LHR), on l'exclut !
+    } catch(e){
+      unresolved.push(ac);
+    }
+  }
+  return unresolved.length ? unresolved[0] : null;
+}
+
 async function lookupFlightForTracking(rawInput){
   const candidates = normalizeCallsignInput(rawInput);
   if (!candidates.length) return { flight: null, netErr: null };
@@ -3116,23 +3226,16 @@ async function lookupFlightForTracking(rawInput){
   let anySuccess = false;
 
   for (const cs of candidates){
-    let ac = alertPlanes.find(a => (a.flight || '').trim().toUpperCase() === cs)
-      || (followPlane && (followPlane.flight || '').trim().toUpperCase() === cs && (Date.now() - followLastSeen < 120000) ? followPlane : null);
+    let ac = alertPlanes.find(a => (a.flight || "").trim().toUpperCase() === cs)
+      || (followPlane && (followPlane.flight || "").trim().toUpperCase() === cs && (Date.now() - followLastSeen < 120000) ? followPlane : null);
 
     if (!ac){
-      const urls = [
-        `${RELAY_URL}/v2/callsign/${encodeURIComponent(cs)}`,
-        `https://api.airplanes.live/v2/callsign/${encodeURIComponent(cs)}`
-      ];
-      for (const u of urls){
-        try {
-          const j = await getJSON(u);
-          anySuccess = true;
-          ac = (j.ac || j.aircraft || []).find(a => typeof a.lat === 'number' && typeof a.lon === 'number') || null;
-          if (ac) break;
-        } catch(e){
-          lastNetErr = e.message || 'API error';
-        }
+      try {
+        const j = await getJSON(`${RELAY_URL}/v2/callsign/${encodeURIComponent(cs)}`);
+        anySuccess = true;
+        ac = (j.ac || j.aircraft || []).find(a => typeof a.lat === "number" && typeof a.lon === "number") || null;
+      } catch(e){
+        lastNetErr = e.message || "API error";
       }
     } else {
       anySuccess = true;
@@ -3145,6 +3248,20 @@ async function lookupFlightForTracking(rawInput){
       return { flight: { callsign: canonical, aircraft: ac }, netErr: null };
     }
   }
+
+  try {
+    const matchedAc = await resolveCommercialFlightViaAdsbLol(rawInput, candidates);
+    anySuccess = true;
+    if (matchedAc){
+      const canonical = (matchedAc.flight || candidates[0]).trim().toUpperCase();
+      matchedAc._d = km(cfg.lat, cfg.lon, matchedAc.lat, matchedAc.lon);
+      await fetchRoute(matchedAc);
+      return { flight: { callsign: canonical, aircraft: matchedAc }, netErr: null };
+    }
+  } catch(e){
+    lastNetErr = e.message || lastNetErr;
+  }
+
   return { flight: null, netErr: anySuccess ? null : lastNetErr };
 }
 
