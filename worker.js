@@ -345,9 +345,7 @@ async function fetchAircraftAround(lat, lon, radiusNm, env) {
   }
   const sources = [
     ["adsb.lol", `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}`],
-    ["airplanes.live", `https://api.airplanes.live/v2/point/${lat}/${lon}/${nm}`],
-    ["adsb.fi", `https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${nm}`],
-    ["adsb.one", `https://api.adsb.one/v2/point/${lat}/${lon}/${nm}`]
+    ["adsb.fi", `https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${nm}`]
   ];
   for (const [name, u] of sources) {
     try {
@@ -730,7 +728,7 @@ var worker_default = {
           }
         }
       }
-      const upstreams = ["https://api.adsb.lol", "https://api.airplanes.live", "https://api.adsb.one"];
+      const upstreams = ["https://api.adsb.lol"];
       if (mC) upstreams.push("https://opendata.adsb.fi");
       for (const h of upstreams) {
         try {
