@@ -197,7 +197,7 @@
     <div class="modal-head">
       <h2 data-i18n="settings">Paramètres</h2>
       <div class="modal-head-actions">
-        <a id="helpGuideBtn" href="guide.html" target="_blank" rel="noopener" aria-label="Mode d'emploi" title="Mode d'emploi">?</a>
+        <a id="helpGuideBtn" href="guide.html" aria-label="Mode d'emploi" title="Mode d'emploi">?</a>
         <button id="close" type="button" class="icon-close" aria-label="Fermer" data-i18n-title="close">✕</button>
       </div>
     </div>
@@ -1657,6 +1657,11 @@ function openSettings(){
     .catch(() => {});
 }
 $('gear').onclick = openSettings;
+if ($('helpGuideBtn')) $('helpGuideBtn').onclick = e => {
+  e.preventDefault();
+  e.stopPropagation();
+  window.location.href = 'guide.html?lang=' + encodeURIComponent(LANG || 'fr');
+};
 $('close').onclick = () => $('settings').classList.remove('open');
 $('save').onclick = async () => {
   const locMode = $('locMode').value;
