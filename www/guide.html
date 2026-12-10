@@ -136,8 +136,8 @@
         <!-- Gear top right -->
         <text x="606" y="34" fill="#8fa399" font-size="20">⚙</text>
         <!-- HUD text -->
-        <text x="16" y="62" fill="#5aff82" font-family="monospace" font-size="11">4 avions · 30 km · alerte 5 km</text>
-        <text x="16" y="78" fill="#38bdf8" font-family="monospace" font-size="11">Satellites : 1 visible (nuit · élév. ≥ 30°)</text>
+        <text x="16" y="62" fill="#5aff82" font-family="monospace" font-size="11" data-fr="4 avions · 30 km · alerte 5 km" data-en="4 aircraft · 30 km · alert 5 km">4 avions · 30 km · alerte 5 km</text>
+        <text x="16" y="78" fill="#38bdf8" font-family="monospace" font-size="11" data-fr="Satellites : 1 visible (nuit · élév. ≥ 30°)" data-en="Satellites: 1 visible (night · elev. ≥ 30°)">Satellites : 1 visible (nuit · élév. ≥ 30°)</text>
         <!-- Radar circles -->
         <circle cx="320" cy="165" r="128" fill="#072b14" stroke="#5aff82" stroke-opacity="0.55" stroke-width="1.5"/>
         <circle cx="320" cy="165" r="96" fill="none" stroke="#5aff82" stroke-opacity="0.4"/>
@@ -160,12 +160,12 @@
         <!-- Satellite (cyan) -->
         <rect x="242" y="210" width="14" height="6" fill="#38bdf8" stroke="#e0f2fe" stroke-width="0.8"/>
         <text x="262" y="214" fill="#bae6fd" font-family="monospace" font-size="10">ISS (ZARYA)</text>
-        <text x="262" y="225" fill="#38bdf8" font-family="monospace" font-size="9">418 km · élév. 54°</text>
+        <text x="262" y="225" fill="#38bdf8" font-family="monospace" font-size="9" data-fr="418 km · élév. 54°" data-en="418 km · elev. 54°">418 km · élév. 54°</text>
         <!-- Bottom buttons -->
         <circle cx="34" cy="288" r="16" fill="#121620" stroke="#455066"/>
         <text x="28" y="293" fill="#cfd6e6" font-size="14">📌</text>
         <rect x="276" y="276" width="88" height="26" rx="13" fill="#0a2012" stroke="#5aff82"/>
-        <text x="292" y="293" fill="#e8ffe0" font-family="system-ui,sans-serif" font-size="11">Recentrer</text>
+        <text x="292" y="293" fill="#e8ffe0" font-family="system-ui,sans-serif" font-size="11" data-fr="Recentrer" data-en="Recenter">Recentrer</text>
         <circle cx="606" cy="288" r="16" fill="#0a2012" stroke="#5aff82" stroke-opacity="0.5"/>
         <text x="599" y="293" fill="#e8ffe0" font-size="14">🧭</text>
       </svg>
@@ -179,7 +179,7 @@
       <div class="legend-item"><span class="dot" style="background:#38bdf8"></span><div><strong data-fr="Satellite bleu" data-en="Blue satellite">Satellite bleu</strong><br><span data-fr="Satellite visible au-dessus de votre horizon." data-en="Satellite visible above your horizon.">Satellite visible au-dessus de votre horizon.</span></div></div>
     </div>
 
-    <h3>Gestes et boutons sur le Radar</h3>
+    <h3 data-fr="Gestes et boutons sur le Radar" data-en="Radar gestures and buttons">Gestes et boutons sur le Radar</h3>
     <ul>
       <li data-fr="<strong>Toucher un avion ou un satellite :</strong> ouvre immédiatement sa fiche détaillée sur l'écran LED." data-en="<strong>Tap an aircraft or satellite:</strong> immediately opens its live telemetry card on the LED board."><strong>Toucher un avion ou un satellite :</strong> ouvre immédiatement sa fiche détaillée sur l'écran LED.</li>
       <li data-fr="<strong>Toucher le fond du radar :</strong> bascule manuellement vers l'écran LED." data-en="<strong>Tap empty radar background:</strong> manually switches to the LED board."><strong>Toucher le fond du radar :</strong> bascule manuellement vers l'écran LED.</li>
@@ -264,7 +264,7 @@
     <div class="tip" data-fr="Astuce : double-cliquez ou double-touchez n'importe où sur l'écran LED ou le Radar pour basculer en mode plein écran." data-en="Tip: double-click or double-tap anywhere on the LED board or Radar to toggle fullscreen mode.">Astuce : double-cliquez ou double-touchez n'importe où sur l'écran LED ou le Radar pour basculer en mode plein écran.</div>
   </section>
 
-  <footer>Flight Display · Documentation intégrée</footer>
+  <footer data-fr="Flight Display · Documentation intégrée" data-en="Flight Display · Built-in Documentation">Flight Display · Documentation intégrée</footer>
 </div>
 
 <script>
@@ -272,8 +272,11 @@ let lang = (new URLSearchParams(location.search).get('lang') || navigator.langua
 function applyLang(){
   document.documentElement.lang = lang;
   document.getElementById('langToggle').textContent = lang === 'fr' ? 'EN' : 'FR';
+  document.title = lang === 'fr' ? "Flight Display — Mode d'emploi" : "Flight Display — User Guide";
   document.querySelectorAll('[data-' + lang + ']').forEach(el => {
-    el.innerHTML = el.getAttribute('data-' + lang);
+    const val = el.getAttribute('data-' + lang);
+    if (el instanceof SVGElement) el.textContent = val;
+    else el.innerHTML = val;
   });
 }
 document.getElementById('langToggle').onclick = () => {
