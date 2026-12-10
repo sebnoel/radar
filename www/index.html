@@ -3158,7 +3158,7 @@ async function pushBgNotifLocation(lat, lon){
   const movedKm = lastBgSyncAt ? km(lastBgLat, lastBgLon, lat, lon) : Infinity;
   // Follow travel at useful resolution without sending every small GPS fluctuation.
   if (lastBgAttemptAt && now - lastBgAttemptAt < 45000) return;
-  if (lastBgSyncAt && movedKm < 0.5 && now - lastBgSyncAt < 300000) return;
+  if (lastBgSyncAt && movedKm < 1.0 && now - lastBgSyncAt < 600000) return;
   lastBgAttemptAt = now;
 
   try {

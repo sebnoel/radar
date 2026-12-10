@@ -72,10 +72,17 @@ var REGISTRY_KEY = "subs_registry";
 var SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
 var ALERT_COOLDOWN_MS = 15 * 60 * 1e3;
 var lastCronInMemory = null;
+var registryCache = { data: null, ts: 0 };
+var REGISTRY_CACHE_TTL_MS = 10000;
 
 async function loadRegistry(env) {
+  const now = Date.now();
+  if (registryCache.data && now - registryCache.ts < REGISTRY_CACHE_TTL_MS) {
+    return { registry: registryCache.data, migrated: false };
+  }
   const existing = await env.RADAR_KV.get(REGISTRY_KEY, "json");
   if (existing && typeof existing === "object") {
+    registryCache = { data: existing, ts: now };
     return { registry: existing, migrated: false };
   }
   const registry = {};
@@ -93,10 +100,16 @@ async function loadRegistry(env) {
     }
     await Promise.all(list.keys.map((k) => env.RADAR_KV.delete(k.name)));
   }
-  await env.RADAR_KV.put(REGISTRY_KEY, JSON.stringify(registry));
+  await saveRegistry(env, registry);
   return { registry, migrated: true };
 }
 __name(loadRegistry, "loadRegistry");
+
+async function saveRegistry(env, registry) {
+  registryCache = { data: registry, ts: Date.now() };
+  await env.RADAR_KV.put(REGISTRY_KEY, JSON.stringify(registry));
+}
+__name(saveRegistry, "saveRegistry");
 
 var CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -636,14 +649,15 @@ var worker_default = {
         if (!data.enabled) {
           if (registry[topic]) {
             delete registry[topic];
-            await env.RADAR_KV.put(REGISTRY_KEY, JSON.stringify(registry));
+            await saveRegistry(env, registry);
           }
           return new Response(JSON.stringify({ ok: true, enabled: false }), { headers: noCacheJson });
         }
-        const prevSent = registry[topic]?.sent || {};
-        const apnsToken = String(data.apnsToken || registry[topic]?.apnsToken || "").replace(/[^a-fA-F0-9]/g, "");
+        const prev = registry[topic];
+        const prevSent = prev?.sent || {};
+        const apnsToken = String(data.apnsToken || prev?.apnsToken || "").replace(/[^a-fA-F0-9]/g, "");
         const radiusKm = Math.min(100, Math.max(0.5, Number(data.radius) || 5));
-        registry[topic] = {
+        const newSub = {
           topic,
           enabled: true,
           lat: Number(data.lat),
@@ -660,7 +674,11 @@ var worker_default = {
           expiresAt: Date.now() + SESSION_TTL_MS,
           sent: prevSent
         };
-        await env.RADAR_KV.put(REGISTRY_KEY, JSON.stringify(registry));
+        const unchanged = prev && prev.enabled && prev.lat === newSub.lat && prev.lon === newSub.lon && prev.radius === newSub.radius && prev.start === newSub.start && prev.end === newSub.end && prev.apnsToken === newSub.apnsToken && prev.city === newSub.city && prev.tz === newSub.tz;
+        registry[topic] = newSub;
+        if (!unchanged) {
+          await saveRegistry(env, registry);
+        }
         return new Response(JSON.stringify({ ok: true, enabled: true, expiresAt: registry[topic].expiresAt }), { headers: noCacheJson });
       } catch (e) {
         return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: noCacheJson });
@@ -675,7 +693,7 @@ var worker_default = {
         const { registry } = await loadRegistry(env);
         if (registry[topic] && registry[topic].enabled) {
           registry[topic].expiresAt = Date.now() + SESSION_TTL_MS;
-          await env.RADAR_KV.put(REGISTRY_KEY, JSON.stringify(registry));
+          await saveRegistry(env, registry);
           return new Response(JSON.stringify({ ok: true, extended: true }), { headers: noCacheJson });
         }
         return new Response(JSON.stringify({ ok: true, extended: false }), { headers: noCacheJson });
@@ -759,6 +777,7 @@ var worker_default = {
   async scheduled(event, env, ctx) {
     if (!env.RADAR_KV) return;
     const now = Date.now();
+    registryCache = { data: null, ts: 0 };
     const { registry, migrated } = await loadRegistry(env);
     let dirty = migrated;
     const activeSubs = [];
@@ -783,7 +802,7 @@ var worker_default = {
     }
     const cronLog = { time: new Date(now).toISOString(), active_subs: activeSubs.length, source: "none", aircraft: 0, alerts: [] };
     if (!activeSubs.length) {
-      if (dirty) await env.RADAR_KV.put(REGISTRY_KEY, JSON.stringify(registry));
+      if (dirty) await saveRegistry(env, registry);
       lastCronInMemory = cronLog;
       return;
     }
@@ -852,7 +871,7 @@ ${line2}`,
       }
     }
     if (dirty) {
-      await env.RADAR_KV.put(REGISTRY_KEY, JSON.stringify(registry));
+      await saveRegistry(env, registry);
     }
     lastCronInMemory = cronLog;
   }
