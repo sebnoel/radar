@@ -887,7 +887,8 @@ function upsertTrackedPlaneIntoLists(ac){
   const match = a => (a.flight || '').trim().toUpperCase() === cs || (ac.hex && a.hex === ac.hex);
   // Capture extrapolated position from previous data for smooth blending
   const prev = planes.find(match) || alertPlanes.find(match);
-  if (prev && prev._t && prev.lat != null && prev.lon != null && !ac._fromLat){
+  const blendFresh = ac._blendStart && (now - ac._blendStart) < 2000;
+  if (prev && prev._t && prev.lat != null && prev.lon != null && !blendFresh){
     const dtPrev = Math.min(30, (now - prev._t) / 1000);
     const vPrev = (prev.gs || 0) * 1.852 / 3600 * dtPrev;
     const trPrev = (prev.track || 0) * Math.PI / 180;
@@ -1265,6 +1266,11 @@ async function tick(){
     return;
   }
   if (cfg.follow){
+    // Update followPlane to fresh merged data so the stale object doesn't overwrite it
+    const fcs = cfg.follow;
+    const freshFP = planes.find(a => (a.flight || '').trim().toUpperCase() === fcs)
+                 || alertPlanes.find(a => (a.flight || '').trim().toUpperCase() === fcs);
+    if (freshFP) followPlane = freshFP;
     if (followPlane) upsertTrackedPlaneIntoLists(followPlane);
     await fetchFollow();
     if (followPlane) upsertTrackedPlaneIntoLists(followPlane);
