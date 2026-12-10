@@ -733,46 +733,7 @@ var worker_default = {
       }
       return new Response("not found", { status: 404, headers: cors });
     }
-    if (req.method === "GET" && u.pathname.startsWith("/v2/")) {
-      if (env.FLYITALY_KEY) {
-        const mP = u.pathname.match(/^\/v2\/point\/([^/]+)\/([^/]+)\/([^/]+)/);
-        const mC = u.pathname.match(/^\/v2\/callsign\/([^/]+)/);
-        const fUrl = mP ? `https://api.flyitalyadsb.com/v2/lat/${mP[1]}/lon/${mP[2]}/dist/${Math.max(1, Math.round(Number(mP[3]) * 1.852))}` : mC ? `https://api.flyitalyadsb.com/v2/callsign/${mC[1]}` : null;
-        if (fUrl) {
-          try {
-            const r2 = await fetch(fUrl, { headers: { ...UA_HEADER, "X-Api-Key": env.FLYITALY_KEY }, cf: { cacheTtl: 5, cacheEverything: true } });
-            if (r2.ok) return new Response(r2.body, { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
-          } catch (e) {
-          }
-        }
-      }
-      const upstreams = ["https://api.adsb.lol"];
-      if (mC) upstreams.push("https://opendata.adsb.fi");
-      for (const h of upstreams) {
-        try {
-          const r2 = await fetch(h + u.pathname + u.search, { headers: UA_HEADER, cf: { cacheTtl: 5, cacheEverything: true } });
-          if (r2.ok) {
-            const data = await r2.json();
-            const list = data.ac || data.aircraft || [];
-            if (list.length > 0 || h === upstreams[upstreams.length - 1]) {
-              return new Response(JSON.stringify(data), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
-            }
-          }
-        } catch (e) {
-        }
-      }
-      return new Response(JSON.stringify({ error: "upstream" }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } });
-    }
-    if (u.pathname.startsWith("/adsbdb/")) {
-      const r2 = await fetch("https://api.adsbdb.com" + u.pathname.slice(7) + u.search, { headers: UA_HEADER, cf: { cacheTtl: 3600, cacheEverything: true } });
-      return new Response(r2.body, { status: r2.status, headers: { ...cors, "Content-Type": "application/json" } });
-    }
-    const r = await fetch("https://api.adsb.lol" + u.pathname + u.search, {
-      method: req.method,
-      headers: { ...UA_HEADER, "Content-Type": "application/json" },
-      body: req.method === "POST" ? await req.text() : void 0
-    });
-    return new Response(r.body, { status: r.status, headers: { ...cors, "Content-Type": r.headers.get("Content-Type") || "application/json" } });
+    return new Response(JSON.stringify({ error: "not found" }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
   },
   async scheduled(event, env, ctx) {
     if (!env.RADAR_KV) return;

@@ -388,6 +388,8 @@
 <script>
 const $ = id => document.getElementById(id);
 const RELAY_URL = (new URLSearchParams(location.search).get('proxy') || 'https://radar-relay.sebnoel.workers.dev').replace(/\/$/, '');
+const ADSB_LOL = 'https://api.adsb.lol';
+const ADSBDB = 'https://api.adsbdb.com';
 const IS_NATIVE_IOS = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 document.documentElement.classList.add(IS_NATIVE_IOS ? 'native-ios' : 'web-browser');
 let nativeApnsToken = localStorage.getItem('fd-apns-token') || '';
@@ -764,7 +766,7 @@ async function fetchPlanesAt(cLat, cLon, radiusKm){
   const nm = Math.min(250, Math.max(2, radiusKm / 1.852)).toFixed(1);
   const errs = [];
   const sources = [
-    ['adsb.lol', `${RELAY_URL}/v2/point/${cLat.toFixed(4)}/${cLon.toFixed(4)}/${nm}`]
+    ['adsb.lol', `${ADSB_LOL}/v2/point/${cLat.toFixed(4)}/${cLon.toFixed(4)}/${nm}`]
   ];
   for (const [name,u] of sources){
     try { const j = await getJSON(u); return { source:name, aircraft:j.ac || j.aircraft || [] }; }
@@ -797,7 +799,7 @@ async function fetchRoute(p){
   const num = v => typeof v === 'number' && isFinite(v);
   let code = null, ap = null, cityO = '', cityD = '';
   try {
-    let j = await getJSON(`${RELAY_URL}/api/0/route/${encodeURIComponent(cs)}/${p.lat}/${p.lon}`);
+    let j = await getJSON(`${ADSB_LOL}/api/0/route/${encodeURIComponent(cs)}/${p.lat}/${p.lon}`);
     if (Array.isArray(j)) j = j[0];
     if (j && j.plausible !== false && j.plausible !== 0){
       const list = j._airports || [];
@@ -808,7 +810,7 @@ async function fetchRoute(p){
   } catch(e){}
   if (!code || code==='unknown' || !ap || ap.length < 2){
     try {
-      const j = await getJSON(`${RELAY_URL}/adsbdb/v0/callsign/${encodeURIComponent(cs)}`);
+      const j = await getJSON(`${ADSBDB}/v0/callsign/${encodeURIComponent(cs)}`);
       const f = j?.response?.flightroute;
       if (f?.origin?.iata_code && f?.destination?.iata_code){
         const code2 = f.origin.iata_code + '-' + f.destination.iata_code;
@@ -899,7 +901,7 @@ async function fetchFollow(){
 
   if (!ac){
     const urls = [
-      `${RELAY_URL}/v2/callsign/${encodeURIComponent(cs)}`
+      `${ADSB_LOL}/v2/callsign/${encodeURIComponent(cs)}`
     ];
     for (const u of urls){
       try {
@@ -3351,7 +3353,7 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates, diagOut =
   const extraCallsigns = new Set();
   for (const cs of candidates){
     try {
-      const j = await getJSON(`${RELAY_URL}/adsbdb/v0/callsign/${encodeURIComponent(cs)}`);
+      const j = await getJSON(`${ADSBDB}/v0/callsign/${encodeURIComponent(cs)}`);
       const fr = j?.response?.flightroute;
       if (fr?.callsign_icao) extraCallsigns.add(fr.callsign_icao.trim().toUpperCase());
       if (fr?.callsign) extraCallsigns.add(fr.callsign.trim().toUpperCase());
@@ -3379,7 +3381,7 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates, diagOut =
   for (const ecs of extraCallsigns){
     if (candidates.includes(ecs)) continue;
     try {
-      const j = await getJSON(`${RELAY_URL}/v2/callsign/${encodeURIComponent(ecs)}`);
+      const j = await getJSON(`${ADSB_LOL}/v2/callsign/${encodeURIComponent(ecs)}`);
       const exact = (j.ac || j.aircraft || []).find(a => typeof a.lat === "number" && typeof a.lon === "number");
       if (exact) return exact;
     } catch(e){}
@@ -3403,7 +3405,7 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates, diagOut =
   const seenHex = new Map();
   await Promise.all(points.map(async ([pLat, pLon, radNm]) => {
     try {
-      const area = await getJSON(`${RELAY_URL}/v2/point/${pLat.toFixed(4)}/${pLon.toFixed(4)}/${Number(radNm).toFixed(0)}`);
+      const area = await getJSON(`${ADSB_LOL}/v2/point/${pLat.toFixed(4)}/${pLon.toFixed(4)}/${Number(radNm).toFixed(0)}`);
       for (const a of (area.ac || area.aircraft || [])){
         if (typeof a.lat !== "number" || typeof a.lon !== "number") continue;
         const fl = (a.flight || "").trim().toUpperCase();
@@ -3446,7 +3448,7 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates, diagOut =
     if (extraCallsigns.has(cs)) return ac;
     let codes = "";
     try {
-      let rj = await getJSON(`${RELAY_URL}/api/0/route/${encodeURIComponent(cs)}/${ac.lat}/${ac.lon}`);
+      let rj = await getJSON(`${ADSB_LOL}/api/0/route/${encodeURIComponent(cs)}/${ac.lat}/${ac.lon}`);
       if (Array.isArray(rj)) rj = rj[0];
       codes = `${rj?._airport_codes_iata || ""} ${rj?._airport_codes_icao || ""}`.trim().toUpperCase();
     } catch(e){}
@@ -3454,7 +3456,7 @@ async function resolveCommercialFlightViaAdsbLol(rawInput, candidates, diagOut =
     // Si adsb.lol n'a pas la route, vérifier via adsbdb pour éviter de confondre ex. AMS->HEL avec AMS->PEK
     if (!codes || codes === "UNKNOWN"){
       try {
-        const j2 = await getJSON(`${RELAY_URL}/adsbdb/v0/callsign/${encodeURIComponent(cs)}`);
+        const j2 = await getJSON(`${ADSBDB}/v0/callsign/${encodeURIComponent(cs)}`);
         const fr2 = j2?.response?.flightroute;
         if (fr2?.origin && fr2?.destination){
           codes = `${fr2.origin.iata_code || ""} ${fr2.origin.icao_code || ""} ${fr2.destination.iata_code || ""} ${fr2.destination.icao_code || ""}`.trim().toUpperCase();
@@ -3488,7 +3490,7 @@ async function lookupFlightForTracking(rawInput){
 
     if (!ac){
       try {
-        const j = await getJSON(`${RELAY_URL}/v2/callsign/${encodeURIComponent(cs)}`);
+        const j = await getJSON(`${ADSB_LOL}/v2/callsign/${encodeURIComponent(cs)}`);
         anySuccess = true;
         ac = (j.ac || j.aircraft || []).find(a => typeof a.lat === "number" && typeof a.lon === "number") || null;
       } catch(e){
