@@ -883,10 +883,21 @@ function upsertTrackedPlaneIntoLists(ac){
   if (!ac || typeof ac.lat !== 'number' || typeof ac.lon !== 'number') return;
   const cs = (ac.flight || cfg.follow || '').trim().toUpperCase();
   const cLat = viewLat(), cLon = viewLon();
+  const now = Date.now();
+  const match = a => (a.flight || '').trim().toUpperCase() === cs || (ac.hex && a.hex === ac.hex);
+  // Capture extrapolated position from previous data for smooth blending
+  const prev = planes.find(match) || alertPlanes.find(match);
+  if (prev && prev._t && prev.lat != null && prev.lon != null && !ac._fromLat){
+    const dtPrev = Math.min(30, (now - prev._t) / 1000);
+    const vPrev = (prev.gs || 0) * 1.852 / 3600 * dtPrev;
+    const trPrev = (prev.track || 0) * Math.PI / 180;
+    ac._fromLat = prev.lat + Math.cos(trPrev) * vPrev / 110.57;
+    ac._fromLon = prev.lon + Math.sin(trPrev) * vPrev / (111.32 * Math.max(0.1, Math.cos(prev.lat * Math.PI / 180)));
+    ac._blendStart = now;
+  }
   ac._d = km(cfg.lat, cfg.lon, ac.lat, ac.lon);
   ac._vd = km(cLat, cLon, ac.lat, ac.lon);
-  ac._t = Date.now();
-  const match = a => (a.flight || '').trim().toUpperCase() === cs || (ac.hex && a.hex === ac.hex);
+  ac._t = now;
   const idxP = planes.findIndex(match);
   if (idxP >= 0) planes[idxP] = ac;
   else planes.unshift(ac);
@@ -1217,7 +1228,18 @@ async function tick(){
     }
     for (const a of ac){
       if (typeof a.lat === 'number' && typeof a.lon === 'number'){
-        merged.set(a.hex || `${a.flight}:${a.lat}:${a.lon}`, Object.assign(a, { _t: now }));
+        const key = a.hex || `${a.flight}:${a.lat}:${a.lon}`;
+        const prev = merged.get(key);
+        if (prev && prev._t && prev.lat != null && prev.lon != null){
+          // Capture the extrapolated visual position before overwriting
+          const dtPrev = Math.min(30, (now - prev._t) / 1000);
+          const vPrev = (prev.gs || 0) * 1.852 / 3600 * dtPrev;
+          const trPrev = (prev.track || 0) * Math.PI / 180;
+          a._fromLat = prev.lat + Math.cos(trPrev) * vPrev / 110.57;
+          a._fromLon = prev.lon + Math.sin(trPrev) * vPrev / (111.32 * Math.max(0.1, Math.cos(prev.lat * Math.PI / 180)));
+          a._blendStart = now;
+        }
+        merged.set(key, Object.assign(a, { _t: now }));
       }
     }
     alertPlanes = [...merged.values()]
@@ -2428,9 +2450,20 @@ function drawRadar(frameTime){
     const tr = (p.track || 0) * Math.PI/180, v = (p.gs||0)*1.852/3600 * Math.min(30, (now-(p._t||now))/1000);
     const dxStep = Math.sin(tr)*v, dyStep = Math.cos(tr)*v;
 
+    // Smooth blend from old extrapolated position to new dead-reckoned position
+    let pLat = p.lat + dyStep / 110.57;
+    let pLon = p.lon + dxStep / (111.32 * Math.max(0.1, Math.cos(p.lat * Math.PI / 180)));
+    if (p._fromLat != null && p._blendStart){
+      const blend = Math.min(1, (now - p._blendStart) / 1000);
+      if (blend < 1){
+        pLat = p._fromLat + (pLat - p._fromLat) * blend;
+        pLon = p._fromLon + (pLon - p._fromLon) * blend;
+      }
+    }
+
     // Position relative au centre de la vue radar
-    const vx = (p.lon - vLon)*kmx + dxStep;
-    const vy = (p.lat - vLat)*kmy + dyStep;
+    const vx = (pLon - vLon)*kmx;
+    const vy = (pLat - vLat)*kmy;
     const [rpx, rpy] = rotateRadarVec(vx/cfg.radius*R, -vy/cfg.radius*R);
     const px = cx + rpx, py = cy + rpy;
     const csCheck = (p.flight || '').trim().toUpperCase();
