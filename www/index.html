@@ -898,7 +898,9 @@ function upsertTrackedPlaneIntoLists(ac){
   }
   ac._d = km(cfg.lat, cfg.lon, ac.lat, ac.lon);
   ac._vd = km(cLat, cLon, ac.lat, ac.lon);
-  ac._t = now;
+  // Only reset _t when position changed — preserves continuous dead-reckoning
+  const posUnchanged = prev && prev.lat === ac.lat && prev.lon === ac.lon;
+  if (!posUnchanged) ac._t = now;
   const idxP = planes.findIndex(match);
   if (idxP >= 0) planes[idxP] = ac;
   else planes.unshift(ac);
@@ -1232,15 +1234,25 @@ async function tick(){
         const key = a.hex || `${a.flight}:${a.lat}:${a.lon}`;
         const prev = merged.get(key);
         if (prev && prev._t && prev.lat != null && prev.lon != null){
-          // Capture the extrapolated visual position before overwriting
-          const dtPrev = Math.min(30, (now - prev._t) / 1000);
-          const vPrev = (prev.gs || 0) * 1.852 / 3600 * dtPrev;
-          const trPrev = (prev.track || 0) * Math.PI / 180;
-          a._fromLat = prev.lat + Math.cos(trPrev) * vPrev / 110.57;
-          a._fromLon = prev.lon + Math.sin(trPrev) * vPrev / (111.32 * Math.max(0.1, Math.cos(prev.lat * Math.PI / 180)));
-          a._blendStart = now;
+          const posChanged = a.lat !== prev.lat || a.lon !== prev.lon;
+          if (posChanged){
+            // Position changed: blend from old extrapolated position to new
+            const dtPrev = Math.min(30, (now - prev._t) / 1000);
+            const vPrev = (prev.gs || 0) * 1.852 / 3600 * dtPrev;
+            const trPrev = (prev.track || 0) * Math.PI / 180;
+            a._fromLat = prev.lat + Math.cos(trPrev) * vPrev / 110.57;
+            a._fromLon = prev.lon + Math.sin(trPrev) * vPrev / (111.32 * Math.max(0.1, Math.cos(prev.lat * Math.PI / 180)));
+            a._blendStart = now;
+            merged.set(key, Object.assign(a, { _t: now }));
+          } else {
+            // Position unchanged: keep old _t for continuous dead-reckoning
+            // Update speed/track/altitude but preserve timing
+            Object.assign(prev, { gs: a.gs ?? prev.gs, track: a.track ?? prev.track, alt_baro: a.alt_baro ?? prev.alt_baro, flight: a.flight || prev.flight });
+            // Don't touch prev._t, prev._fromLat, prev._blendStart
+          }
+        } else {
+          merged.set(key, Object.assign(a, { _t: now }));
         }
-        merged.set(key, Object.assign(a, { _t: now }));
       }
     }
     alertPlanes = [...merged.values()]
@@ -3016,7 +3028,7 @@ function checkAlertEntries(){
 
   // Si un vol est suivi sur le radar, décaler la carte quand l'avion approche du bord
   if (cfg.follow && view === 'radar' && followPlane && !isDragging && !isPinching && !panAnim
-      && now - lastAutoRecenterAt > 6000 && (followPlane._t || 0) >= lastAutoRecenterAt){
+      && now - lastAutoRecenterAt > 30000 && (followPlane._t || 0) >= lastAutoRecenterAt){
     const rLat = viewLat(), rLon = viewLon();
     const rKmx = 111.32 * Math.cos(rLat * Math.PI / 180);
     const tr = (followPlane.track || 0) * Math.PI / 180;
