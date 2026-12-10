@@ -3008,9 +3008,11 @@ function checkAlertEntries(){
   for (const [hex, state] of radarPresence){ if (now - state.lastSeen > 600000) radarPresence.delete(hex); }
   if ($('settings').classList.contains('open')) return;
 
-  // Si un vol est suivi sur le radar, décaler la carte 15s avant qu'il ne sorte du disque
+  // Si un vol est suivi sur le radar, recaler en douceur la carte pour garder l'avion
+  // dans la moitié arrière du disque. Au lieu d'attendre le bord et sauter, on décale
+  // progressivement le centre radar devant l'avion.
   if (cfg.follow && view === 'radar' && followPlane && !isDragging && !isPinching && !panAnim
-      && now - lastAutoRecenterAt > 6000 && (followPlane._t || 0) >= lastAutoRecenterAt){
+      && now - lastAutoRecenterAt > 3000 && (followPlane._t || 0) >= lastAutoRecenterAt){
     const rLat = viewLat(), rLon = viewLon();
     const rKmx = 111.32 * Math.cos(rLat * Math.PI / 180);
     const tr = (followPlane.track || 0) * Math.PI / 180;
@@ -3019,10 +3021,21 @@ function checkAlertEntries(){
     const curDx = (followPlane.lon - rLon) * rKmx + Math.sin(tr) * speedKmS * dtSec;
     const curDy = (followPlane.lat - rLat) * 110.57 + Math.cos(tr) * speedKmS * dtSec;
     const distNow = Math.hypot(curDx, curDy);
-    const distIn15s = Math.hypot(curDx + Math.sin(tr) * speedKmS * 15, curDy + Math.cos(tr) * speedKmS * 15);
-    if (distNow > cfg.radius * 0.55 && distIn15s >= cfg.radius && distIn15s > distNow){
+    // Commence le recalage dès que l'avion dépasse 35% du rayon (au lieu de 55%)
+    // et avance le centre de juste assez pour ramener l'avion à ~30% du rayon
+    if (distNow > cfg.radius * 0.35 && speedKmS > 0.01){
       lastAutoRecenterAt = now;
-      positionRadarAheadOfAircraft(followPlane);
+      // Avancer le centre radar d'un petit pas dans le sens du cap
+      const stepKm = Math.min(distNow * 0.5, cfg.radius * 0.25);
+      const coslat = Math.max(0.1, Math.cos(followPlane.lat * Math.PI / 180));
+      const targetLat = rLat + (Math.cos(tr) * stepKm) / 110.57;
+      const targetLon = rLon + (Math.sin(tr) * stepKm) / (111.32 * coslat);
+      const nextPanLat = targetLat - cfg.lat;
+      let nextPanLon = targetLon - cfg.lon;
+      while (nextPanLon > 180) nextPanLon -= 360;
+      while (nextPanLon < -180) nextPanLon += 360;
+      animatePanTo(nextPanLat, nextPanLon, 2000);
+      setTimeout(() => scheduleRadarFetch(0), 1000);
     }
   }
 
